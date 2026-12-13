@@ -78,10 +78,24 @@ Policy:
 """
 
 def build_task_message(instruction: str, out_path: str, data_summary: str) -> str:
+    wants_chart = any(
+        word in instruction.lower()
+        for word in ["chart", "plot", "graph", "candlestick"]
+    )
+    chart_instruction = ""
+    if wants_chart:
+        chart_instruction = (
+            "IMPORTANT: The user requested a chart. You MUST call "
+            "execute_python(code, symbol=...) with mplfinance code to generate "
+            "a candlestick chart with 50-day and 200-day moving averages. "
+            "Save the chart to the chart path provided. Do NOT skip this step. "
+            "Do NOT just describe the chart — generate it. "
+        )
     return (
         f"User task: {instruction}\n"
         f"Chart path (use only if charting): {out_path}\n"
         f"Ready datasets: {data_summary}\n"
+        f"{chart_instruction}"
         "Use exactly these symbols (or symbols returned by find_symbols); if a fetch "
         "fails, resolve the name again and retry once with a returned symbol. "
         "Use execute_python(symbol=...) matching the requested symbol; inside it "
