@@ -18,7 +18,7 @@
       --danger: #fca5a5;
       --danger-bg: rgba(248, 113, 113, 0.10);
       --positive: #4ade80;
-      --negative: #f87171;
+      --negative: #fca5a5;
       --shadow: 0 24px 60px rgba(0, 0, 0, 0.35);
     }
     @media (prefers-color-scheme: light) {
@@ -38,6 +38,7 @@
       }
     }
     * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
     html, body { min-height: 100%; }
     body {
       margin: 0;
@@ -118,18 +119,6 @@
     }
     .run:hover { filter: brightness(1.04); transform: translateY(-1px); }
     .run:disabled { cursor: progress; filter: grayscale(0.15) brightness(0.9); transform: none; }
-    .status {
-      display: flex; align-items: center; gap: 10px;
-      margin-top: 16px; color: var(--muted); font-size: 14px;
-    }
-    .spinner {
-      width: 17px; height: 17px; border-radius: 50%;
-      border: 2px solid rgba(110, 231, 183, 0.22);
-      border-top-color: var(--accent);
-      animation: spin 0.8s linear infinite;
-      flex: none;
-    }
-    @keyframes spin { to { transform: rotate(360deg); } }
     .error {
       margin-top: 18px; padding: 13px 15px;
       color: var(--danger); background: var(--danger-bg);
@@ -151,19 +140,13 @@
       .pill { background: rgba(15, 23, 42, 0.04); }
     }
 
-    /* ===== Analysis Output Styling ===== */
-    .analysis {
-      display: flex;
-      flex-direction: column;
-      gap: 20px;
-    }
-
     /* Stock Name Header */
     .stock-header {
       background: linear-gradient(135deg, rgba(110, 231, 183, 0.12), rgba(96, 165, 250, 0.08));
       border: 1px solid rgba(110, 231, 183, 0.25);
       border-radius: 16px;
       padding: 20px 22px;
+      margin-bottom: 16px;
     }
     .stock-name {
       font-size: 26px;
@@ -179,11 +162,12 @@
       letter-spacing: 0.05em;
     }
 
-    /* Info Row */
+    /* Info Grid */
     .info-grid {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
       gap: 12px;
+      margin-bottom: 16px;
     }
     .info-card {
       background: var(--bg-soft);
@@ -206,7 +190,7 @@
       word-break: break-all;
     }
 
-    /* Price Card */
+    /* Price Card (single stock) */
     .price-card {
       background: var(--bg-soft);
       border: 1px solid var(--card-border);
@@ -236,14 +220,91 @@
     .price-change.positive { color: var(--positive); }
     .price-change.negative { color: var(--negative); }
 
+    /* Multiple Stocks Prices Grid */
+    .stocks-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 14px;
+      margin-bottom: 16px;
+    }
+    .stock-card {
+      background: var(--bg-soft);
+      border: 1px solid var(--card-border);
+      border-radius: 16px;
+      padding: 18px;
+    }
+    .stock-card-name {
+      font-size: 15px;
+      font-weight: 700;
+      margin-bottom: 8px;
+      color: var(--accent-strong);
+    }
+    .stock-card-ticker {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      margin-bottom: 10px;
+      display: block;
+    }
+    .stock-card-price {
+      font-size: 24px;
+      font-weight: 800;
+      line-height: 1;
+      margin-bottom: 4px;
+    }
+    .stock-card-change {
+      font-size: 14px;
+      font-weight: 700;
+    }
+    .stock-card-change.positive { color: var(--positive); }
+    .stock-card-change.negative { color: var(--negative); }
+
+    /* Moving Averages */
+    .ma-card {
+      background: var(--bg-soft);
+      border: 1px solid var(--card-border);
+      border-radius: 16px;
+      padding: 18px;
+    }
+    .ma-card-title {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--accent-strong);
+      margin-bottom: 14px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+    .ma-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 12px;
+      margin-bottom: 8px;
+    }
+    .ma-label {
+      font-size: 14px;
+      color: var(--text);
+    }
+    .ma-value {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--text);
+    }
+    .ma-note {
+      font-size: 13px;
+      color: var(--muted);
+      margin-top: 10px;
+      border-top: 1px solid var(--card-border);
+      padding-top: 10px;
+    }
+
     /* Returns Grid */
     .returns-grid {
       display: grid;
-      grid-template-columns: repeat(2, 1fr);
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
       gap: 10px;
-    }
-    @media (min-width: 480px) {
-      .returns-grid { grid-template-columns: repeat(4, 1fr); }
     }
     .return-item {
       background: var(--bg-soft);
@@ -268,37 +329,43 @@
     .return-item-value.positive { color: var(--positive); }
     .return-item-value.negative { color: var(--negative); }
 
-    /* MA Analysis */
-    .ma-card {
+    /* Multiple Stocks Returns Card */
+    .stocks-returns-card {
       background: var(--bg-soft);
       border: 1px solid var(--card-border);
       border-radius: 16px;
       padding: 18px;
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
+      margin-bottom: 16px;
     }
-    .ma-row {
-      display: flex;
-      justify-content: space-between;
-      align-items: baseline;
-      gap: 12px;
-    }
-    .ma-label {
-      font-size: 14px;
-      color: var(--text);
-    }
-    .ma-value {
-      font-size: 15px;
-      font-weight: 700;
-      color: var(--text);
-    }
-    .ma-note {
+    .stock-returns-title {
       font-size: 13px;
+      font-weight: 700;
+      color: var(--accent-strong);
+      margin-bottom: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+    .stock-returns-row {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .stock-returns-item {
+      background: rgba(0,0,0,0.12);
+      padding: 8px;
+      border-radius: 8px;
+      font-size: 12px;
+    }
+    .stock-returns-item-label {
+      font-size: 10px;
       color: var(--muted);
-      margin-top: 6px;
-      border-top: 1px solid var(--card-border);
-      padding-top: 10px;
+      margin-bottom: 2px;
+      display: block;
+    }
+    .stock-returns-item-value {
+      font-size: 14px;
+      font-weight: 700;
     }
 
     /* Chart */
@@ -309,11 +376,12 @@
       border-radius: 16px;
       padding: 16px;
       text-align: center;
+      overflow-x: auto;
     }
     .chart-card img {
       display: block;
       width: 100%;
-      max-width: 700px;
+      max-width: 100%;
       height: auto;
       border-radius: 14px;
       border: 1px solid var(--card-border);
@@ -358,8 +426,8 @@
 
     <p class="lede">
       Ask about a stock, index, or comparison. The agent resolves the ticker, fetches
-      Yahoo Finance data, runs the numbers, and generates a candlestick chart with
-      moving averages.
+      Yahoo Finance data, and runs the numbers. Single stocks get monthly candlesticks
+      with daily moving averages; comparisons get a line chart.
     </p>
 
     <section class="panel">
@@ -387,7 +455,7 @@
     <article id="result" class="result" hidden>
       <div id="meta" class="meta"></div>
 
-      <!-- Stock Name -->
+      <!-- Stock Name Header -->
       <div id="stockNameSection" class="stock-header hidden">
         <h1 id="stockName" class="stock-name"></h1>
         <div id="stockTicker" class="stock-ticker"></div>
@@ -396,15 +464,19 @@
       <!-- Info Grid -->
       <div id="infoGrid" class="info-grid hidden"></div>
 
-      <!-- Price Card -->
+      <!-- Single Stock Price Card -->
       <div id="priceCard" class="price-card hidden">
         <span id="priceLabel" class="price-label">Current Price</span>
         <div id="priceValue" class="price-value">₹0.00</div>
         <div id="priceChange" class="price-change"></div>
       </div>
 
-      <!-- Moving Averages -->
+      <!-- Multiple Stocks Prices Grid -->
+      <div id="stocksGrid" class="stocks-grid hidden"></div>
+
+      <!-- Moving Averages (Single Stock) -->
       <div id="maSection" class="ma-card hidden">
+        <div class="ma-card-title">Moving Averages</div>
         <div class="ma-row">
           <span class="ma-label">SMA 50 Days</span>
           <span id="ma50Value" class="ma-value">₹0.00</span>
@@ -416,12 +488,21 @@
         <div id="maNote" class="ma-note"></div>
       </div>
 
-      <!-- Returns -->
+      <!-- Multiple Stocks Moving Averages -->
+      <div id="stocksMASection" class="ma-card hidden">
+        <div class="ma-card-title">Moving Averages (per stock)</div>
+        <div id="stocksMAContent"></div>
+      </div>
+
+      <!-- Returns (Single Stock) -->
       <div id="returnsSection" class="returns-grid hidden"></div>
+
+      <!-- Multiple Stocks Returns -->
+      <div id="stocksReturnsSection" class="stocks-returns-card hidden"></div>
 
       <!-- Chart -->
       <div id="chartCard" class="chart-card hidden">
-        <img id="chartImg" alt="Generated candlestick chart">
+        <img id="chartImg" alt="Generated stock chart">
         <div id="chartCaption" class="chart-caption"></div>
       </div>
 
@@ -429,10 +510,6 @@
       <div id="chartAnalysisSection" class="chart-analysis hidden">
         <h4>📉 Chart Analysis</h4>
         <div id="chartAnalysis"></div>
-      </div>
-
-      <div class="new-query">
-        <button type="button" id="newQuery">Ask another question</button>
       </div>
     </article>
 
@@ -452,7 +529,6 @@
     const chartWrap = document.getElementById("chartCard");
     const chartImg = document.getElementById("chartImg");
     const chartCaption = document.getElementById("chartCaption");
-    const newQueryBtn = document.getElementById("newQuery");
 
     document.querySelectorAll("[data-q]").forEach((btn) => {
       btn.addEventListener("click", () => {
@@ -467,12 +543,6 @@
       }
     });
 
-    newQueryBtn.addEventListener("click", () => {
-      clearOutput();
-      question.value = "";
-      question.focus();
-    });
-
     function clearOutput() {
       errorBox.hidden = true;
       errorBox.textContent = "";
@@ -480,8 +550,12 @@
       document.getElementById("stockNameSection").hidden = true;
       document.getElementById("infoGrid").hidden = true;
       document.getElementById("priceCard").hidden = true;
+      document.getElementById("priceLabel").textContent = "Current Price";
+      document.getElementById("stocksGrid").hidden = true;
       document.getElementById("maSection").hidden = true;
+      document.getElementById("stocksMASection").hidden = true;
       document.getElementById("returnsSection").hidden = true;
+      document.getElementById("stocksReturnsSection").hidden = true;
       document.getElementById("chartCard").hidden = true;
       document.getElementById("chartAnalysisSection").hidden = true;
       chartImg.removeAttribute("src");
@@ -492,21 +566,60 @@
       errorBox.hidden = false;
     }
 
+    // Strip markdown bold/italic markers for clean parsing
+    function cleanMd(text) {
+      return text.replace(/\*\*/g, "").replace(/__/g, "");
+    }
+
     function parsePriceChange(text) {
-      // Extract price and percentage from patterns like "₹187.97 (+2.45%)" or "₹187.97 (-2.45%)"
-      const match = text.match(/₹([\d,]+\.?\d*)\s*\(([+-]?[\d.]+)%\)/);
+      // Extract price and percentage from patterns like:
+      // "₹187.97 (+2.45%)", "**₹187.97** (**+2.45%**)", "**₹187.97** (-0.03%)"
+      const match = text.match(/₹\*?\*?([\d,]+\.?\d*)\*?\*?\s*\(([+-]?[\d.]+)%\)/);
       if (match) {
         return { price: match[1], pct: match[2] };
       }
       return null;
     }
 
-    function formatReturnsGrid(text) {
-      // Parse lines like "- **52-Week Return:** +X.XX%" or "- **1-Year Return:** +X.XX%"
+    function parseStockPricePair(text) {
+      // Parse combined price line: "**₹1,226.00** (**+0.56%**) [Name] | **₹187.97** (**-0.03%**) [Name]"
+      const parts = text.split(/\s*\|\s*/);
+      const stocks = [];
+      for (const part of parts) {
+        const pc = parsePriceChange(part);
+        if (pc) {
+          // Extract name from brackets at end
+          const nameMatch = part.match(/\[([^\]]+)\]\s*$/);
+          stocks.push({
+            symbol: nameMatch ? nameMatch[1] : "",
+            name: nameMatch ? nameMatch[1] : "",
+            price: pc.price,
+            pct: pc.pct
+          });
+        }
+      }
+      return stocks;
+    }
+
+    function parseMAFromLine(line) {
+      // Parse lines like "- **Reliance Industries - SMA 50 days:** ₹1,290.23"
+      const clean = cleanMd(line);
+      const m50 = clean.match(/SMA 50 days:\s*₹([\d,]+\.?\d*)/);
+      const m200 = clean.match(/SMA 200 days:\s*₹([\d,]+\.?\d*)/);
+      const nameMatch = clean.match(/^([A-Za-z][A-Za-z0-9\.\&\s]+?)\s*-\s*SMA/);
+      return {
+        name: nameMatch ? nameMatch[1].trim() : "",
+        ma50: m50 ? m50[1] : null,
+        ma200: m200 ? m200[1] : null
+      };
+    }
+
+    function parseReturnsFromText(text) {
+      // Parse returns lines like "- **52-Week Return:** **+11.88%**"
       const lines = text.split("\n").filter(l => l.trim());
       const returns = {};
       lines.forEach(line => {
-        const m = line.match(/\*\*(52-Week|1-Year|3-Year|5-Year) Return:\*\*\s*([+-]?[\d.]+%)/);
+        const m = line.match(/\*\*?(52-Week|1-Year|3-Year|5-Year) Return:\*\*?\s*\*\*?([+-]?[\d.]+)%\*\*?/);
         if (m) {
           const key = m[1].toLowerCase().replace("-", " ").replace("week", "week").replace("year", "year");
           returns[key] = m[2];
@@ -518,10 +631,15 @@
     function render(data) {
       // Meta
       metaBox.textContent = "";
+      const stockMetrics = data.stock_metrics || [];
+      const displayName = stock => stock.company_name || stock.symbol;
+      const metricForSymbol = symbol => stockMetrics.find(
+        stock => stock.symbol === symbol
+      );
       (data.symbols || []).forEach((symbol) => {
         const span = document.createElement("span");
         span.className = "pill";
-        span.textContent = symbol;
+        span.textContent = displayName(metricForSymbol(symbol) || { symbol });
         metaBox.appendChild(span);
       });
       const turnsSpan = document.createElement("span");
@@ -534,7 +652,7 @@
       metaBox.appendChild(timeSpan);
 
       const rawText = data.text || "No answer was produced.";
-      // Strip any HTML tags the LLM may have included (e.g., <span style=...>)
+      // Strip HTML tags
       const cleanText = rawText.replace(/<[^>]*>/g, "");
       const lines = cleanText.split("\n");
 
@@ -552,10 +670,16 @@
       let returnsText = "";
       let chartAnalysis = "";
 
+      // Per-stock data collection
+      const stockPrices = [];    // {name, price, pct}
+      const stockMAs = [];       // {name, ma50, ma200}
+      const stockReturns = [];   // {name, returns: {}}
+
       for (let i = 0; i < lines.length; i++) {
         const line = lines[i];
         const trimmed = line.trim();
 
+        // Section headers
         if (trimmed.startsWith("## 📊 Stock Name")) {
           currentSection = "name";
           continue;
@@ -594,27 +718,60 @@
             break;
           case "price":
             if (trimmed && !trimmed.startsWith("##")) {
-              const pc = parsePriceChange(trimmed);
-              if (pc) {
-                currentPrice = pc.price;
-                priceChange = pc.pct;
+              // Try parsing as combined multi-stock price line first
+              const stocks = parseStockPricePair(trimmed);
+              if (stocks.length > 1) {
+                stockPrices.push(...stocks);
+              } else {
+                const pc = parsePriceChange(trimmed);
+                if (pc) {
+                  currentPrice = pc.price;
+                  priceChange = pc.pct;
+                }
               }
             }
             break;
           case "ma":
             if (trimmed && !trimmed.startsWith("##")) {
-              const m50 = trimmed.match(/SMA 50 days:\s*₹([\d,]+\.?\d*)/);
-              const m200 = trimmed.match(/SMA 200 days:\s*₹([\d,]+\.?\d*)/);
-              if (m50) ma50 = m50[1];
-              if (m200) ma200 = m200[1];
-              if (trimmed.includes("SMA") && trimmed.includes("days") && !m50 && !m200) {
-                maNote = trimmed.replace(/\*\*/g, "").trim();
+              const ma = parseMAFromLine(trimmed);
+              if (ma.ma50 || ma.ma200) {
+                stockMAs.push(ma);
+              } else {
+                // Fallback: single stock format
+                const cleanTrimmed = trimmed.replace(/\*\*/g, "");
+                const m50 = cleanTrimmed.match(/SMA 50 days:\s*₹([\d,]+\.?\d*)/);
+                const m200 = cleanTrimmed.match(/SMA 200 days:\s*₹([\d,]+\.?\d*)/);
+                if (m50) ma50 = m50[1];
+                if (m200) ma200 = m200[1];
+                if (cleanTrimmed.includes("SMA") && cleanTrimmed.includes("days") && !m50 && !m200) {
+                  maNote = cleanTrimmed.trim();
+                }
               }
             }
             break;
           case "returns":
             if (trimmed && !trimmed.startsWith("##")) {
               returnsText += trimmed + "\n";
+              // Check for per-stock returns headers like "**Reliance Industries Limited:**"
+              const stockHeaderMatch = trimmed.match(/^\*\*?([A-Za-z][A-Za-z0-9\.\&\s]+?)\*\*?\s*:?\s*$/);
+              if (stockHeaderMatch && !stockHeaderMatch[1].toLowerCase().includes("return")) {
+                // This is a stock name header for returns section
+                let retText = trimmed + "\n";
+                // Collect subsequent return lines
+                let j = i + 1;
+                while (j < lines.length) {
+                  const nextLine = lines[j].trim();
+                  if (nextLine.startsWith("##")) break;
+                  if (nextLine.match(/^\*\*?[A-Za-z][A-Za-z0-9\.\&\s]+?\*\*?\s*:?\s*$/)) break;
+                  retText += nextLine + "\n";
+                  j++;
+                }
+                const parsedReturns = parseReturnsFromText(retText);
+                if (Object.keys(parsedReturns).length > 0) {
+                  stockReturns.push({ name: stockHeaderMatch[1].trim(), returns: parsedReturns });
+                }
+                i = j - 1;
+              }
             }
             break;
           case "chartanalysis":
@@ -625,77 +782,239 @@
         }
       }
 
-      // Render Stock Name
+      // Render Stock Name (single stock only)
       const stockNameEl = document.getElementById("stockNameSection");
       const stockNameDisplay = document.getElementById("stockName");
       const stockTickerDisplay = document.getElementById("stockTicker");
-      if (stockName) {
-        stockNameDisplay.textContent = stockName;
-        stockTickerDisplay.textContent = stockTicker || (data.symbols?.[0] || "");
+      const symbols = data.symbols || [];
+      const isMultiStock = symbols.length > 1;
+      const formatPrice = value => value == null
+        ? "—"
+        : `₹${Number(value).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+      const formatChange = value => value == null
+        ? "—"
+        : `${value >= 0 ? "+" : ""}${Number(value).toFixed(2)}%`;
+      const formatDate = value => {
+        if (!value) return "Unknown";
+        const parsed = new Date(`${value}T00:00:00`);
+        return Number.isNaN(parsed.getTime())
+          ? value
+          : parsed.toLocaleDateString("en-IN", {
+            day: "2-digit", month: "short", year: "numeric"
+          });
+      };
+
+      const singleStock = stockMetrics[0];
+      if (!isMultiStock && (stockName || singleStock)) {
+        stockNameDisplay.textContent = singleStock
+          ? displayName(singleStock)
+          : stockName;
+        stockTickerDisplay.textContent = "";
         stockNameEl.hidden = false;
+      } else {
+        stockNameEl.hidden = true;
       }
 
       // Render Info Grid
       const infoGrid = document.getElementById("infoGrid");
-      if (dataRange) {
+      if (dataRange || stockMetrics.length > 0) {
         infoGrid.innerHTML = "";
         const drCard = document.createElement("div");
         drCard.className = "info-card";
-        drCard.innerHTML = `<span class="info-card-label">Data Range</span><span class="info-card-value">${dataRange.trim()}</span>`;
+        const rangeLabel = document.createElement("span");
+        rangeLabel.className = "info-card-label";
+        rangeLabel.textContent = "Data Range";
+        const rangeValue = document.createElement("span");
+        rangeValue.className = "info-card-value";
+        if (stockMetrics.length > 0) {
+          stockMetrics.forEach(stock => {
+            const range = document.createElement("div");
+            range.textContent = `${displayName(stock)}: ${formatDate(stock.start_date)} – ${formatDate(stock.as_of)}`;
+            rangeValue.appendChild(range);
+          });
+        } else {
+          rangeValue.textContent = dataRange.trim();
+        }
+        drCard.append(rangeLabel, rangeValue);
         infoGrid.appendChild(drCard);
         const srcCard = document.createElement("div");
         srcCard.className = "info-card";
-        srcCard.innerHTML = `<span class="info-card-label">Source</span><span class="info-card-value">Yahoo Finance (daily OHLCV)</span>`;
+        const sourceLabel = document.createElement("span");
+        sourceLabel.className = "info-card-label";
+        sourceLabel.textContent = "Source";
+        const sourceValue = document.createElement("span");
+        sourceValue.className = "info-card-value";
+        sourceValue.textContent = "Yahoo Finance (daily OHLCV)";
+        srcCard.append(sourceLabel, sourceValue);
         infoGrid.appendChild(srcCard);
         infoGrid.hidden = false;
       }
 
-      // Render Price Card
+      // Render Prices
       const priceCard = document.getElementById("priceCard");
-      if (currentPrice) {
-        document.getElementById("priceValue").textContent = `₹${currentPrice}`;
+      const stocksGrid = document.getElementById("stocksGrid");
+
+      if (isMultiStock && stockMetrics.length > 0) {
+        priceCard.hidden = true;
+        stocksGrid.hidden = false;
+        stocksGrid.innerHTML = "";
+        stockMetrics.forEach(stock => {
+          const card = document.createElement("div");
+          card.className = "stock-card";
+          const name = document.createElement("div");
+          name.className = "stock-card-name";
+          name.textContent = displayName(stock);
+          const asOf = document.createElement("div");
+          asOf.className = "stock-card-ticker";
+          asOf.textContent = stock.as_of ? `Latest close · ${stock.as_of}` : "Latest close";
+          const price = document.createElement("div");
+          price.className = "stock-card-price";
+          price.textContent = formatPrice(stock.close);
+          const change = document.createElement("div");
+          change.className = "stock-card-change";
+          change.textContent = formatChange(stock.daily_change_pct);
+          if (stock.daily_change_pct != null) {
+            change.classList.add(stock.daily_change_pct < 0 ? "negative" : "positive");
+          }
+          card.append(name, asOf, price, change);
+          stocksGrid.appendChild(card);
+        });
+      } else if (stockMetrics.length > 0 || currentPrice) {
+        stocksGrid.hidden = true;
+        const stock = stockMetrics[0];
+        document.getElementById("priceLabel").textContent = stock?.as_of
+          ? `Latest Close · ${stock.as_of}`
+          : "Latest Close";
+        document.getElementById("priceValue").textContent = stock
+          ? formatPrice(stock.close)
+          : `₹${currentPrice}`;
         const changeEl = document.getElementById("priceChange");
-        changeEl.textContent = priceChange;
-        changeEl.className = "price-change " + (priceChange.startsWith("-") ? "negative" : "positive");
+        const change = stock ? formatChange(stock.daily_change_pct) : priceChange;
+        changeEl.textContent = change;
+        changeEl.className = "price-change";
+        if (change && change !== "—") {
+          changeEl.classList.add(change.startsWith("-") ? "negative" : "positive");
+        }
         priceCard.hidden = false;
+      } else {
+        priceCard.hidden = true;
+        stocksGrid.hidden = true;
       }
 
       // Render Moving Averages
       const maSection = document.getElementById("maSection");
-      if (ma50 || ma200) {
+      const stocksMASection = document.getElementById("stocksMASection");
+
+      if (isMultiStock && stockMetrics.length > 0) {
+        maSection.hidden = true;
+        stocksMASection.hidden = false;
+        const stocksMAContent = document.getElementById("stocksMAContent");
+        stocksMAContent.innerHTML = "";
+        stockMetrics.forEach(stock => {
+          const row50 = document.createElement("div");
+          row50.className = "ma-row";
+          const label50 = document.createElement("span");
+          label50.className = "ma-label";
+          label50.textContent = `${displayName(stock)} - SMA 50`;
+          const value50 = document.createElement("span");
+          value50.className = "ma-value";
+          value50.textContent = formatPrice(stock.sma_50);
+          row50.append(label50, value50);
+          stocksMAContent.appendChild(row50);
+          const row200 = document.createElement("div");
+          row200.className = "ma-row";
+          const label200 = document.createElement("span");
+          label200.className = "ma-label";
+          label200.textContent = `${displayName(stock)} - SMA 200`;
+          const value200 = document.createElement("span");
+          value200.className = "ma-value";
+          value200.textContent = formatPrice(stock.sma_200);
+          row200.append(label200, value200);
+          stocksMAContent.appendChild(row200);
+        });
+      } else if (!isMultiStock && stockMetrics.length > 0) {
+        stocksMASection.hidden = true;
+        document.getElementById("ma50Value").textContent = formatPrice(stockMetrics[0].sma_50);
+        document.getElementById("ma200Value").textContent = formatPrice(stockMetrics[0].sma_200);
+        document.getElementById("maNote").textContent =
+          "Calculated from daily closing prices; values require 50 or 200 sessions.";
+        maSection.hidden = false;
+      } else if (!isMultiStock && (ma50 || ma200)) {
+        stocksMASection.hidden = true;
         document.getElementById("ma50Value").textContent = ma50 ? `₹${ma50}` : "—";
         document.getElementById("ma200Value").textContent = ma200 ? `₹${ma200}` : "—";
         document.getElementById("maNote").textContent = maNote || "Moving averages indicate trend direction relative to current price.";
         maSection.hidden = false;
+      } else {
+        maSection.hidden = true;
+        stocksMASection.hidden = true;
       }
 
       // Render Returns
       const returnsSection = document.getElementById("returnsSection");
-      const returns = formatReturnsGrid(returnsText);
-      if (Object.keys(returns).length > 0) {
-        returnsSection.innerHTML = "";
-        const labels = {
-          "52-week": "52-Week",
-          "1-year": "1-Year",
-          "3-year": "3-Year",
-          "5-year": "5-Year",
-        };
-        Object.entries(returns).forEach(([key, val]) => {
-          const item = document.createElement("div");
-          item.className = "return-item";
-          item.innerHTML = `
-            <span class="return-item-label">${labels[key] || key} Return</span>
-            <span class="return-item-value ${val.startsWith("-") ? "negative" : "positive"}">${val}</span>
-          `;
-          returnsSection.appendChild(item);
+      const stocksReturnsSection = document.getElementById("stocksReturnsSection");
+
+      if (isMultiStock && stockReturns.length > 0) {
+        returnsSection.hidden = true;
+        stocksReturnsSection.hidden = false;
+        stocksReturnsSection.innerHTML = "";
+        stockReturns.forEach(stockRet => {
+          const card = document.createElement("div");
+          card.className = "stock-card";
+          card.style.padding = "12px";
+          card.innerHTML = `<div class="stock-card-name">${stockRet.name} Returns</div>`;
+          const labels = {
+            "52-week": "52-Week",
+            "1-year": "1-Year",
+            "3-year": "3-Year",
+            "5-year": "5-Year",
+          };
+          Object.entries(stockRet.returns).forEach(([key, val]) => {
+            const item = document.createElement("div");
+            item.style.display = "flex";
+            item.style.justifyContent = "space-between";
+            item.style.fontSize = "13px";
+            item.style.marginBottom = "4px";
+            item.innerHTML = `
+              <span>${labels[key] || key}</span>
+              <span class="${val.startsWith("-") ? "negative" : "positive"}">${val}</span>
+            `;
+            card.appendChild(item);
+          });
+          stocksReturnsSection.appendChild(card);
         });
-        returnsSection.hidden = false;
+      } else if (!isMultiStock) {
+        stocksReturnsSection.hidden = true;
+        const returns = parseReturnsFromText(returnsText);
+        if (Object.keys(returns).length > 0) {
+          returnsSection.innerHTML = "";
+          const labels = {
+            "52-week": "52-Week",
+            "1-year": "1-Year",
+            "3-year": "3-Year",
+            "5-year": "5-Year",
+          };
+          Object.entries(returns).forEach(([key, val]) => {
+            const item = document.createElement("div");
+            item.className = "return-item";
+            item.innerHTML = `
+              <span class="return-item-label">${labels[key] || key} Return</span>
+              <span class="return-item-value ${val.startsWith("-") ? "negative" : "positive"}">${val}</span>
+            `;
+            returnsSection.appendChild(item);
+          });
+          returnsSection.hidden = false;
+        } else {
+          returnsSection.hidden = true;
+        }
       }
 
       // Render Chart
       if (data.chart_url) {
         chartImg.src = `${data.chart_url}?t=${Date.now()}`;
-        chartCaption.textContent = "Candlestick chart with SMA50 & SMA200";
+        chartCaption.textContent = data.chart_type === "line"
+          ? "Line chart comparing closing prices"
+          : "Monthly candlesticks with daily SMA50 & SMA200";
         chartWrap.hidden = false;
       }
 
@@ -717,7 +1036,6 @@
         return;
       }
 
-      // Hide all result sections and reset state
       clearOutput();
       errorBox.hidden = true;
       errorBox.textContent = "";

@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import json
 import re
-from datetime import datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 import pandas as pd
@@ -19,13 +19,49 @@ from stock_agent.data.symbols import normalize_symbol, resolve_symbol
 from stock_agent.env.settings import STORE_ARTIFACTS, STORE_CACHE, logger
 
 _UA = {"User-Agent": "Mozilla/5.0"}
-DEFAULT_START = "2021-09-26"
-DEFAULT_END = "2026-09-26"
+_DEFAULT_LOOKBACK_DAYS = round(365.25 * 5)
 _LEGACY_FREQ = {"daily": "1d", "weekly": "1wk", "monthly": "1mo", "yearly": "1y"}
 _INTERVAL_CODES = {
     "1m", "2m", "5m", "15m", "30m", "60m", "90m", "1h", "1d", "5d",
     "1wk", "1mo", "3mo", "1y", "1M",
 }
+_MAX_LOCAL_AGE_DAYS = {"1d": 7, "1wk": 14, "1mo": 45}
+
+
+def _default_date_range() -> tuple[str, str]:
+    today = date.today()
+    start = today - timedelta(days=_DEFAULT_LOOKBACK_DAYS)
+    end = today + timedelta(days=1)
+    return start.isoformat(), end.isoformat()
+
+
+def _fresh_local_date(
+    path: Path, interval: str, today: date | None = None
+) -> date | None:
+    """Return a cache's latest date only when it is recent enough to reuse."""
+    try:
+        columns = pd.read_csv(path, nrows=0).columns
+        date_col = "Date" if "Date" in columns else (
+            "Datetime" if "Datetime" in columns else None
+        )
+        if date_col is None:
+            return None
+        dates = pd.to_datetime(
+            pd.read_csv(path, usecols=[date_col])[date_col], errors="coerce"
+        ).dropna()
+        if dates.empty:
+            return None
+        latest = dates.max().date()
+        age_days = ((today or date.today()) - latest).days
+        max_age = _MAX_LOCAL_AGE_DAYS.get(interval, 7)
+        return latest if -1 <= age_days <= max_age else None
+    except (OSError, ValueError, pd.errors.ParserError) as exc:
+        logger.info("Ignoring unreadable local dataset %s: %s", path, exc)
+        return None
+
+
+def _is_fresh_local(path: Path, interval: str, today: date | None = None) -> bool:
+    return _fresh_local_date(path, interval, today) is not None
 
 
 def _range_label(start: str, end: str) -> str:
@@ -77,14 +113,20 @@ def _find_local(symbol: str, interval: str) -> Path | None:
     for directory in (STORE_ARTIFACTS, STORE_CACHE):
         if not directory.is_dir():
             continue
-        hits = [
-            p for p in directory.glob("*.csv")
-            if p.is_file() and _matches_symbol(p, base) and _file_intervals(p) == {interval}
-        ]
+        hits: list[tuple[date, Path]] = []
+        for path in directory.glob("*.csv"):
+            if (
+                path.is_file()
+                and _matches_symbol(path, base)
+                and _file_intervals(path) == {interval}
+            ):
+                latest = _fresh_local_date(path, interval)
+                if latest is not None:
+                    hits.append((latest, path))
         if hits:
-            hits.sort(key=lambda p: p.stat().st_size, reverse=True)
-            logger.info("Local dataset hit for %s (%s): %s", symbol, interval, hits[0])
-            return hits[0]
+            hits.sort(key=lambda entry: entry[0], reverse=True)
+            logger.info("Local dataset hit for %s (%s): %s", symbol, interval, hits[0][1])
+            return hits[0][1]
     return None
 
 
@@ -138,25 +180,31 @@ def _preview(df: pd.DataFrame, n: int = 3) -> list[dict]:
 
 
 def _load_dataset(
-    symbol: str, interval: str, start: str, end: str, use_cache: bool
+    symbol: str,
+    interval: str,
+    start: str | None,
+    end: str | None,
+    use_cache: bool,
 ) -> tuple[Path, str]:
     """Reuse a local CSV when present, else download one from Yahoo.
 
-    Date range defaults to 5 years (DEFAULT_START -> DEFAULT_END).
+    Date range defaults to the latest 5 years.
     If start/end are provided (user specified a date), use those instead.
     When explicit dates are given, cache is bypassed to ensure accuracy.
     """
-    # Bypass cache when explicit dates are provided — ensure exact range
     explicit_dates = (start is not None) or (end is not None)
     effective_use_cache = use_cache and not explicit_dates
+    default_start, default_end = _default_date_range()
+    effective_start = start or default_start
+    effective_end = end or default_end
     path = _find_local(symbol, interval) if effective_use_cache else None
     if path is not None:
         source = "local" if STORE_ARTIFACTS in path.parents else "cache"
         return path, source
-    path = cache_path_for(symbol, interval, start, end)
-    if effective_use_cache and path.is_file():
+    path = cache_path_for(symbol, interval, effective_start, effective_end)
+    if effective_use_cache and path.is_file() and _is_fresh_local(path, interval):
         return path, "cache"
-    _download(symbol, interval, start, end, path)
+    _download(symbol, interval, effective_start, effective_end, path)
     return path, "fetched"
 
 
@@ -178,18 +226,15 @@ def fetch_dataset(
 ) -> str:
     """Fetch/reuse one OHLCV dataset; return JSON with path + shape + preview.
 
-    Date range defaults to 5 years (DEFAULT_START -> DEFAULT_END).
+    Date range defaults to the latest 5 years.
     If the user specified a date/year, pass start/end and those dates are used.
     """
     raw = (symbol or "").strip()
     sym = normalize_symbol(raw)
     resolved_from = None
-    # Default to 5 years when caller does not specify dates
-    eff_start = start or DEFAULT_START
-    eff_end = end or DEFAULT_END
     try:
         try:
-            path, source = _load_dataset(sym, interval, eff_start, eff_end, use_cache)
+            path, source = _load_dataset(sym, interval, start, end, use_cache)
         except Exception as first_exc:
             fallback = _resolve_fallback(raw, sym)
             if not fallback:
@@ -197,7 +242,7 @@ def fetch_dataset(
             logger.info("Dataset %s unavailable; retrying as %s", sym, fallback)
             resolved_from = sym
             sym = fallback
-            path, source = _load_dataset(sym, interval, eff_start, eff_end, use_cache)
+            path, source = _load_dataset(sym, interval, start, end, use_cache)
 
         df = pd.read_csv(path)
         date_col = "Date" if "Date" in df.columns else (

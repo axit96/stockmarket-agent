@@ -48,6 +48,7 @@ Thumbs.db
 .env.*.local
 src/stock_agent/env/dev.env
 !src/stock_agent/env/.env.example
+temp.txt
 
 # --- Generated / runtime data (do not commit) ---
 store/archive/

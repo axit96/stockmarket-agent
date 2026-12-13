@@ -30,6 +30,7 @@ notebook
 # === Data Analysis / Display (Optional Enhancements) ===
 duckdb
 matplotlib
+mplfinance
 pandas
 seaborn
 tabulate

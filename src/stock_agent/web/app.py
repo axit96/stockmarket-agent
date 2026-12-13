@@ -127,11 +127,24 @@ class AnalyzeRequest(BaseModel):
     max_turns: int | None = Field(default=None, ge=2, le=12)
 
 
+class StockMetricsResponse(BaseModel):
+    symbol: str
+    company_name: str
+    start_date: str | None
+    as_of: str | None
+    close: float
+    daily_change_pct: float | None
+    sma_50: float | None
+    sma_200: float | None
+
+
 class AnalyzeResponse(BaseModel):
     ok: bool = True
     text: str
     symbols: list[str]
+    stock_metrics: list[StockMetricsResponse]
     chart_url: str | None = None
+    chart_type: str | None = None
     turns: int
     elapsed_s: float
     model: str
@@ -145,8 +158,8 @@ def index(_: None = Depends(require_auth)) -> HTMLResponse:
     return HTMLResponse(_INDEX.read_text(encoding="utf-8"))
 
 
-@app.get("/healthz")
-def healthz() -> dict:
+@app.get("/health")
+def health() -> dict:
     """Liveness/readiness probe (no auth, no secrets)."""
     return {
         "ok": True,
@@ -216,7 +229,9 @@ async def analyze(
     return AnalyzeResponse(
         text=result.get("text") or "No answer was produced.",
         symbols=result.get("symbols") or [],
+        stock_metrics=result.get("stock_metrics") or [],
         chart_url=chart_url,
+        chart_type=result.get("chart_type"),
         turns=int(result.get("turns") or 0),
         elapsed_s=float(result.get("elapsed_s") or 0.0),
         model=DEFAULT_MODEL,

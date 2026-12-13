@@ -12,14 +12,17 @@ Tools:
   Defaults to last 5 years. If the user specifies a date or year (e.g., "from 2020",
   "since 2019"), extract the start date and pass it as `start` (YYYY-MM-DD).
   If no date is mentioned, do NOT pass start/end — defaults to 5 years.
+- For a single-stock analysis, use the full available five-year daily dataset by
+  default; do not silently reduce analysis or charts to one year. If the company has
+  less history available, state the actual start date and explain the limitation.
 - execute_python(code, symbol) — run analysis code. `data` is ALREADY a loaded pandas
   DataFrame for the symbol; use `df = data.copy()` and never call `pd.read_csv(data)`.
-  For charts, generate candlestick (OHLC) charts using `mplfinance` or `matplotlib` —
-  stock charts must be candlestick, not line charts. Every candlestick chart MUST
-  include 50-day and 200-day moving averages by default — this is required for all
-  analysis charts. Use `mav=(50, 200)` and set `warn_too_much_data=0` to suppress
-  the data-density warning for multi-year charts. SMA lines start where enough data
-  exists (SMA 50 after ~50 days, SMA 200 after ~200 days) — this is normal and correct.
+  The controller generates charts automatically: one stock gets one candlestick per
+  month with 50/200-session daily moving averages sampled at month-end; comparisons
+  get a line chart. Do not call execute_python solely to create a chart.
+- The ready-dataset summary includes deterministic latest daily Close, previous-session
+  change, and 50/200-session SMAs for each symbol. Use those exact values; do not
+  estimate or substitute adjusted close for current price or moving averages.
 
 Critical symbol rules:
 1. fetch_dataset accepts ONLY a symbol listed in the ready datasets or returned by
@@ -58,8 +61,7 @@ Color code using markdown emphasis: + values are positive, - values are negative
 DO NOT use HTML tags.
 
 ## 📉 Chart Analysis
-[Insert chart description and analysis here. Reference the candlestick chart with
-SMA50/SMA200 overlays. Describe trend, support/resistance, key observations.]
+[Describe the generated candlestick or comparison line chart, trend, and key observations.]
 
 Policy:
 1. Identify every company/symbol in the request. Use the tickers from the task
@@ -67,17 +69,15 @@ Policy:
    Never invent a ticker or prices.
 2. If ready data covers it, analyze directly via execute_python(symbol=...).
    Otherwise call fetch_dataset for the last 5 years (1d) before answering.
-3. Call execute_python ONLY when computation/charting is needed (stats, signals,
-   buy/sell points, plots). Pure explanations need no tool.
+3. Call execute_python only when calculations are needed (stats, signals, buy/sell
+   points). Charts are generated automatically by the controller.
 4. **Chart generation:**
-   - **Single company + chart requested:** Call `execute_python` with mplfinance to generate a
-     candlestick chart with SMA 50 and SMA 200 overlays. Save to out_path.
-   - **Multiple companies/comparison:** Do NOT generate individual candlestick charts.
-     The controller will auto-generate a simple line comparison chart of Close prices
-     for all companies. Just analyze and compare them in text.
-   - **No chart requested:** Do not generate any chart.
-   - **For candlestick charts:** Use `mav=(50, 200)` and `warn_too_much_data=0`.
-   - SMA lines start after enough data exists (SMA 50 after ~50 days, SMA 200 after ~200 days).
+   - **Single company:** The controller always generates monthly candlesticks with
+     daily SMA 50 and SMA 200 overlays, whether or not a chart was explicitly requested.
+   - **Multiple companies/comparison:** The controller always generates one line
+     comparison chart. Do not generate separate candlestick charts.
+   - Describe the chart that matches the request; do not claim a candlestick chart
+     for a multi-stock comparison.
 6. Prefer AdjClose for returns when present. Mention data range and source used.
 7. Always finish with a written answer, even if a tool failed. State what is missing
    and still give the best analysis possible from the data you have.
@@ -88,30 +88,17 @@ Policy:
 """
 
 def build_task_message(instruction: str, out_path: str, data_summary: str) -> str:
-    wants_chart = any(
-        word in instruction.lower()
-        for word in ["chart", "plot", "graph", "candlestick"]
-    )
-    chart_instruction = ""
-    if wants_chart:
-        chart_instruction = (
-            "\n\n*** CRITICAL: The user requested a chart. You MUST call "
-            "execute_python(code, symbol='SYMBOL') with mplfinance code to generate "
-            "a candlestick chart with SMA 50 and SMA 200 overlays. Save the chart to "
-            f"the chart path: {out_path}. Do NOT skip this step. Do NOT just describe "
-            "the chart — generate it using mplfinance with mav=(50, 200). ***\n"
-        )
     return (
         f"User task: {instruction}\n"
-        f"Chart path (use only if charting): {out_path}\n"
+        f"Controller chart output path: {out_path}\n"
         f"Ready datasets: {data_summary}\n"
-        f"{chart_instruction}"
         "Use exactly these symbols (or symbols returned by find_symbols); if a fetch "
         "fails, resolve the name again and retry once with a returned symbol. "
         "Use execute_python(symbol=...) matching the requested symbol; inside it "
-        "`data` is already a DataFrame (df = data.copy()). For charts, generate "
-        "candlestick (OHLC) charts with mplfinance/matplotlib and include 50-day and "
-        "200-day moving averages by default. Data range defaults to last 5 years — "
+        "`data` is already a DataFrame (df = data.copy()). Charts are generated by "
+        "the controller: monthly candlesticks with daily 50/200-session moving "
+        "averages for one stock, "
+        "and a line comparison for multiple stocks. Data range defaults to last 5 years — "
         "if the user specified a date/year, pass start/end (YYYY-MM-DD) to override. "
         "Output must follow the required format "
         "with sections: Stock Name, Data Range & Source, Current Price, Moving Average "

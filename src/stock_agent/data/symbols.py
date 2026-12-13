@@ -9,6 +9,7 @@ No LLM imports. Used by the controller (pre-fetch) and tools/sandbox.
 from __future__ import annotations
 
 import re
+from functools import lru_cache
 
 from stock_agent.env.settings import logger
 
@@ -202,6 +203,15 @@ def _probe_symbol(symbol: str, timeout: float) -> dict | None:
     except Exception as exc:
         logger.debug("Yahoo ticker probe failed for %r: %s", symbol, exc)
         return None
+
+
+@lru_cache(maxsize=256)
+def company_name_for_symbol(symbol: str) -> str | None:
+    """Get Yahoo's full company name for display, cached for this process."""
+    quote = _probe_symbol(normalize_symbol(symbol), timeout=3.0)
+    if not quote:
+        return None
+    return quote.get("name") or None
 
 
 def _rank_variants(phrase: str, timeout: float, *, max_variants: int = 4) -> list[dict]:
