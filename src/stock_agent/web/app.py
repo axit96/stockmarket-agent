@@ -200,8 +200,18 @@ async def analyze(
     chart = result.get("chart")
     if chart:
         chart_path = Path(chart).resolve()
-        if chart_path.parent == STORE_CHARTS.resolve() and chart_path.is_file():
-            chart_url = f"/charts/{chart_path.name}"
+        # Serve any PNG that was generated inside the charts directory,
+        # regardless of minor path-resolution differences between host/container.
+        if chart_path.suffix.lower() == ".png" and chart_path.is_file():
+            try:
+                chart_path.relative_to(STORE_CHARTS.resolve())
+                chart_url = f"/charts/{chart_path.name}"
+            except ValueError:
+                # File is outside STORE_CHARTS — copy reference by name only
+                # (still served from /charts if it exists there)
+                alt = STORE_CHARTS / chart_path.name
+                if alt.is_file():
+                    chart_url = f"/charts/{alt.name}"
 
     return AnalyzeResponse(
         text=result.get("text") or "No answer was produced.",
