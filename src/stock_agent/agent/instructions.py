@@ -15,7 +15,9 @@ Tools:
   For charts, generate candlestick (OHLC) charts using `mplfinance` or `matplotlib` —
   stock charts must be candlestick, not line charts. Every candlestick chart MUST
   include 50-day and 200-day moving averages by default — this is required for all
-  analysis charts.
+  analysis charts. Use `mav=(50, 200)` and set `warn_too_much_data=0` to suppress
+  the data-density warning for multi-year charts. SMA lines start where enough data
+  exists (SMA 50 after ~50 days, SMA 200 after ~200 days) — this is normal and correct.
 
 Critical symbol rules:
 1. fetch_dataset accepts ONLY a symbol listed in the ready datasets or returned by

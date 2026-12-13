@@ -415,8 +415,8 @@
           <span id="ma50Value" class="ma-value">₹0.00</span>
         </div>
         <div class="ma-row">
-          <span class="ma-label">SMA 100 Days</span>
-          <span id="ma100Value" class="ma-value">₹0.00</span>
+          <span class="ma-label">SMA 200 Days</span>
+          <span id="ma200Value" class="ma-value">₹0.00</span>
         </div>
         <div id="maNote" class="ma-note"></div>
       </div>
@@ -621,9 +621,9 @@
           case "ma":
             if (trimmed && !trimmed.startsWith("##")) {
               const m50 = trimmed.match(/SMA 50 days:\s*₹([\d,]+\.?\d*)/);
-              const m100 = trimmed.match(/SMA 100 days:\s*₹([\d,]+\.?\d*)/);
+              const m200 = trimmed.match(/SMA 200 days:\s*₹([\d,]+\.?\d*)/);
               if (m50) ma50 = m50[1];
-              if (m100) ma100 = m100[1];
+              if (m200) ma200 = m200[1];
               if (trimmed.includes("SMA") && trimmed.includes("days") && !m50 && !m100) {
                 maNote = trimmed.replace(/\*\*/g, "").trim();
               }
@@ -681,7 +681,7 @@
       const maSection = document.getElementById("maSection");
       if (ma50 || ma100) {
         document.getElementById("ma50Value").textContent = ma50 ? `₹${ma50}` : "—";
-        document.getElementById("ma100Value").textContent = ma100 ? `₹${ma100}` : "—";
+        document.getElementById("ma200Value").textContent = ma200 ? `₹${ma200}` : "—";
         document.getElementById("maNote").textContent = maNote || "Moving averages indicate trend direction relative to current price.";
         maSection.hidden = false;
       }
