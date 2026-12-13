@@ -138,17 +138,21 @@ def _preview(df: pd.DataFrame, n: int = 3) -> list[dict]:
 
 
 def _load_dataset(
-    symbol: str, interval: str, start: str, end: str, use_cache: bool
+    symbol: str, interval: str, use_cache: bool
 ) -> tuple[Path, str]:
-    """Reuse a local CSV when present, else download one from Yahoo."""
+    """Reuse a local CSV when present, else download one from Yahoo.
+
+    Date range is ALWAYS locked to 5 years (DEFAULT_START -> DEFAULT_END).
+    The LLM cannot override start/end dates.
+    """
     path = _find_local(symbol, interval) if use_cache else None
     if path is not None:
         source = "local" if STORE_ARTIFACTS in path.parents else "cache"
         return path, source
-    path = cache_path_for(symbol, interval, start, end)
+    path = cache_path_for(symbol, interval, DEFAULT_START, DEFAULT_END)
     if use_cache and path.is_file():
         return path, "cache"
-    _download(symbol, interval, start, end, path)
+    _download(symbol, interval, DEFAULT_START, DEFAULT_END, path)
     return path, "fetched"
 
 
@@ -164,17 +168,19 @@ def _resolve_fallback(raw: str, failed: str) -> str | None:
 def fetch_dataset(
     symbol: str = "TATASTEEL.NS",
     interval: str = "1d",
-    start: str = DEFAULT_START,
-    end: str = DEFAULT_END,
     use_cache: bool = True,
 ) -> str:
-    """Fetch/reuse one OHLCV dataset; return JSON with path + shape + preview."""
+    """Fetch/reuse one OHLCV dataset; return JSON with path + shape + preview.
+
+    Date range is locked to 5 years (DEFAULT_START -> DEFAULT_END).
+    The LLM cannot override start/end dates.
+    """
     raw = (symbol or "").strip()
     sym = normalize_symbol(raw)
     resolved_from = None
     try:
         try:
-            path, source = _load_dataset(sym, interval, start, end, use_cache)
+            path, source = _load_dataset(sym, interval, use_cache)
         except Exception as first_exc:
             fallback = _resolve_fallback(raw, sym)
             if not fallback:

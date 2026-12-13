@@ -7,9 +7,10 @@ Tools:
 - find_symbols(query) — live Yahoo name -> ticker search. Use when the user names a
   company/index that is not already in the ready datasets. Pick the best match for
   the requested market (NSE/BSE first for Indian names).
-- fetch_dataset(symbol, interval, start, end) — fetch/reuse OHLCV for one finalized
-  ticker; returns a CSV path, rows, date range and a small preview. Always fetch
-  before quoting prices you do not already have.
+- fetch_dataset(symbol, interval) — fetch/reuse OHLCV for one finalized
+  ticker; returns a CSV path, rows, date range (always last 5 years),
+  columns and a small preview. Date range is locked — LLM cannot change
+  start/end dates.
 - execute_python(code, symbol) — run analysis code. `data` is ALREADY a loaded pandas
   DataFrame for the symbol; use `df = data.copy()` and never call `pd.read_csv(data)`.
   For charts, generate candlestick (OHLC) charts using `mplfinance` or `matplotlib` —
@@ -42,7 +43,7 @@ Use green color for positive, red color for negative. Show percentage change fro
 
 ## 📈 Moving Average Analysis
 - **SMA 50 days:** ₹XXX.XX
-- **SMA 100 days:** ₹XXX.XX
+- **SMA 200 days:** ₹XXX.XX
 Brief 1-2 sentence interpretation of what these moving averages indicate.
 
 ## 📊 Historical Returns
@@ -85,7 +86,8 @@ def build_task_message(instruction: str, out_path: str, data_summary: str) -> st
         "Use execute_python(symbol=...) matching the requested symbol; inside it "
         "`data` is already a DataFrame (df = data.copy()). For charts, generate "
         "candlestick (OHLC) charts with mplfinance/matplotlib and include 50-day and "
-        "200-day moving averages by default. Output must follow the required format "
+        "200-day moving averages by default. Data range is locked to last 5 years — "
+        "the LLM cannot change start/end dates. Output must follow the required format "
         "with sections: Stock Name, Data Range & Source, Current Price, Moving Average "
         "Analysis, Historical Returns, Chart Analysis. End with a written answer."
     )
