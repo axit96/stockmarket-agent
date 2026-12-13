@@ -12,6 +12,8 @@ Tools:
   before quoting prices you do not already have.
 - execute_python(code, symbol) — run analysis code. `data` is ALREADY a loaded pandas
   DataFrame for the symbol; use `df = data.copy()` and never call `pd.read_csv(data)`.
+  For charts, generate candlestick (OHLC) charts using `mplfinance` or `matplotlib` —
+  stock charts must be candlestick, not line charts.
 
 Critical symbol rules:
 1. fetch_dataset accepts ONLY a symbol listed in the ready datasets or returned by
@@ -30,8 +32,10 @@ Policy:
    Otherwise call fetch_dataset for the last 5 years (1d) before answering.
 3. Call execute_python ONLY when computation/charting is needed (stats, signals,
    buy/sell points, plots). Pure explanations need no tool.
-4. For charts: only when the user asked plot/chart/graph; save to the given out_path,
-   dpi=300, no plt.show(), end with plt.close('all').
+4. For charts: only when the user asked plot/chart/graph; generate a **candlestick**
+   (OHLC) chart using `mplfinance` or `matplotlib` — stock charts must be candlestick,
+   not line charts. Save to the given out_path, dpi=300, no plt.show(),
+   end with plt.close('all').
 5. Prefer AdjClose for returns when present. Mention data range and source used.
 6. Always finish with a written answer, even if a tool failed. State what is missing
    and still give the best analysis possible from the data you have.
@@ -46,5 +50,6 @@ def build_task_message(instruction: str, out_path: str, data_summary: str) -> st
         "Use exactly these symbols (or symbols returned by find_symbols); if a fetch "
         "fails, resolve the name again and retry once with a returned symbol. "
         "Use execute_python(symbol=...) matching the requested symbol; inside it "
-        "`data` is already a DataFrame (df = data.copy()). End with a written answer."
+        "`data` is already a DataFrame (df = data.copy()). For charts, generate "
+        "candlestick (OHLC) charts with mplfinance/matplotlib. End with a written answer."
     )
