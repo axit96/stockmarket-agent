@@ -10,7 +10,7 @@ Tools:
 - fetch_dataset(symbol, interval, start, end) — fetch/reuse OHLCV for one finalized
   ticker; returns a CSV path, rows, date range, columns and a small preview.
   Defaults to last 5 years. If the user specifies a date or year (e.g., "from 2020",
-  "since 2019", "last 2 years"), extract the start date and pass it as `start` (YYYY-MM-DD).
+  "since 2019"), extract the start date and pass it as `start` (YYYY-MM-DD).
   If no date is mentioned, do NOT pass start/end — defaults to 5 years.
 - execute_python(code, symbol) — run analysis code. `data` is ALREADY a loaded pandas
   DataFrame for the symbol; use `df = data.copy()` and never call `pd.read_csv(data)`.
@@ -40,7 +40,9 @@ Data from [start date] to [end date]. Source: Yahoo Finance (daily OHLCV dataset
 
 ## 💰 Current Price
 **₹XXX.XX** (+X.XX%) or **₹XXX.XX** (-X.XX%)
-Use green color for positive, red color for negative. Show percentage change from last trading day.
+Use markdown emphasis for color: **+X.XX%** for positive, **-X.XX%** for negative.
+Show percentage change from last trading day. DO NOT use HTML <span> tags — use plain
+markdown text only.
 
 ## 📈 Moving Average Analysis
 - **SMA 50 days:** ₹XXX.XX
@@ -52,10 +54,12 @@ Brief 1-2 sentence interpretation of what these moving averages indicate.
 - **1-Year Return:** +X.XX% or -X.XX%
 - **3-Year Return:** +X.XX% or -X.XX%
 - **5-Year Return:** +X.XX% or -X.XX%
-Color code each: green for positive, red for negative.
+Color code using markdown emphasis: + values are positive, - values are negative.
+DO NOT use HTML tags.
 
 ## 📉 Chart Analysis
-[Insert chart description and analysis here. Reference the candlestick chart with SMA50/SMA200 overlays. Describe trend, support/resistance, key observations.]
+[Insert chart description and analysis here. Reference the candlestick chart with
+SMA50/SMA200 overlays. Describe trend, support/resistance, key observations.]
 
 Policy:
 1. Identify every company/symbol in the request. Use the tickers from the task
@@ -65,16 +69,22 @@ Policy:
    Otherwise call fetch_dataset for the last 5 years (1d) before answering.
 3. Call execute_python ONLY when computation/charting is needed (stats, signals,
    buy/sell points, plots). Pure explanations need no tool.
-4. For charts: only when the user asked plot/chart/graph; generate a **candlestick**
-   (OHLC) chart using `mplfinance` or `matplotlib` — stock charts must be candlestick,
-   not line charts. Every chart MUST include 50-day (SMA50) and 200-day (SMA200)
-   moving averages by default — this is mandatory for all analysis charts. Save to
-   the given out_path, dpi=300, no plt.show(), end with plt.close('all').
-5. Prefer AdjClose for returns when present. Mention data range and source used.
-6. Always finish with a written answer, even if a tool failed. State what is missing
+4. **Chart generation is MANDATORY when the user asks for chart/plot/graph.**
+   You MUST call execute_python(code, symbol=...) with mplfinance code to generate
+   a candlestick chart with 50-day and 200-day moving averages. Save to out_path.
+   Do NOT skip this step. Do NOT just describe the chart — generate it.
+5. For charts: generate a candlestick (OHLC) chart using `mplfinance` or
+   `matplotlib` — stock charts must be candlestick, not line charts. Every chart
+   MUST include 50-day (SMA50) and 200-day (SMA200) moving averages by default —
+   this is mandatory for all analysis charts. Use `mav=(50, 200)` and set
+   `warn_too_much_data=0` to suppress the data-density warning for multi-year charts.
+6. Prefer AdjClose for returns when present. Mention data range and source used.
+7. Always finish with a written answer, even if a tool failed. State what is missing
    and still give the best analysis possible from the data you have.
-7. **Output format is mandatory.** Use the exact section headers shown above.
+8. **Output format is mandatory.** Use the exact section headers shown above.
    Do not add extra sections. Do not omit required sections.
+9. **DO NOT use HTML <span> tags or any HTML in your response.** Use only plain
+   markdown text. The frontend will render it as-is.
 """
 
 def build_task_message(instruction: str, out_path: str, data_summary: str) -> str:
@@ -85,11 +95,11 @@ def build_task_message(instruction: str, out_path: str, data_summary: str) -> st
     chart_instruction = ""
     if wants_chart:
         chart_instruction = (
-            "IMPORTANT: The user requested a chart. You MUST call "
-            "execute_python(code, symbol=...) with mplfinance code to generate "
-            "a candlestick chart with 50-day and 200-day moving averages. "
-            "Save the chart to the chart path provided. Do NOT skip this step. "
-            "Do NOT just describe the chart — generate it. "
+            "\n\n*** CRITICAL: The user requested a chart. You MUST call "
+            "execute_python(code, symbol='SYMBOL') with mplfinance code to generate "
+            "a candlestick chart with SMA 50 and SMA 200 overlays. Save the chart to "
+            f"the chart path: {out_path}. Do NOT skip this step. Do NOT just describe "
+            "the chart — generate it using mplfinance with mav=(50, 200). ***\n"
         )
     return (
         f"User task: {instruction}\n"
