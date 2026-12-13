@@ -19,6 +19,7 @@ from stock_agent.env.settings import (
     setup_logging,
 )
 from stock_agent.tools.dataset import fetch_dataset
+from stock_agent.tools.sandbox import execute_python
 
 
 _EXIT_WORDS = {"exit", "quit", "q", ":q", "bye"}
@@ -136,9 +137,50 @@ def run_query(
     )
     elapsed = round(time.perf_counter() - t_start, 1)
     logger.info("Done in %.1f seconds (%d turns).", elapsed, result["turns"])
+
+    chart_path = result.get("chart")
+
+    # Auto-generate chart when user requests one but agent didn't produce it.
+    # Detect chart intent from instruction keywords.
+    wants_chart = any(
+        word in instruction.lower()
+        for word in ["chart", "plot", "graph", "candlestick"]
+    )
+    if wants_chart and not chart_path and symbols:
+        primary_symbol = symbols[0]
+        try:
+            out = Path(out_path)
+            if not out.is_absolute():
+                out = BASE_DIR / out
+            out.parent.mkdir(parents=True, exist_ok=True)
+            chart_result = execute_python(
+                code=(
+                    "import mplfinance as mpf\n"
+                    "df = data.copy()\n"
+                    "df['Date'] = pd.to_datetime(df['Date'])\n"
+                    "df.set_index('Date', inplace=True)\n"
+                    "df = df[['Open', 'High', 'Low', 'Close', 'Volume']]\n"
+                    "df.columns = [c.title() for c in df.columns]\n"
+                    "mpf.plot(df, type='candle', mav=(50, 200), "
+                    "title='{} Candlestick Chart', "
+                    "savefig=dict(fname='{}', dpi=300, bbox_inches='tight'), "
+                    "warn_too_much_data=0, figratio=(16, 9))\n"
+                ).format(primary_symbol, str(out)),
+                symbol=primary_symbol,
+                out_path=str(out),
+            )
+            chart_meta = json.loads(chart_result)
+            if chart_meta.get("ok") and chart_meta.get("chart"):
+                chart_path = chart_meta["chart"]
+                logger.info(
+                    "Auto-generated chart for %s: %s", primary_symbol, chart_path
+                )
+        except Exception as exc:
+            logger.warning("Auto-chart generation failed for %s: %s", primary_symbol, exc)
+
     return {
         "text": result.get("text") or "",
-        "chart": result.get("chart"),
+        "chart": chart_path,
         "turns": result.get("turns", 0),
         "symbols": symbols,
         "summary": summary,
