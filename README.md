@@ -187,11 +187,11 @@ One-liner: `raw` in → `artifacts` curated → `cache` transient → `runs` pro
 
 ```bash
 python3 -m venv venv && source venv/bin/activate
-pip install -r requirements.txt          # pandas matplotlib python-dotenv google-genai requests (+ lab pkgs)
-# keys live in src/stock_agent/env/dev.env (already present — ROTATE the exposed key!):
-#   GEMINI_API_KEY="..."
-#   GEMINI_MODEL="gemini-3.5-flash-lite"
+pip install -r requirements-deploy.txt   # slim runtime for web app
+cp .env.example .env                     # set GEMINI_API_KEY + APP_USERNAME/PASSWORD
 ```
+
+**⚠️ Security:** `GEMINI_API_KEY` was accidentally committed in git history (`"updating api keys"` commit). **Rotate that key before deploying** — it is compromised. The `dev.env` file has been removed from tracking; use `.env.example` as the template and set real secrets in your platform's environment variables, never in committed files.
 
 Minimal runtime deps: `pandas matplotlib python-dotenv google-genai requests fastapi uvicorn`.
 `requirements.txt` carries extra lab packages for local work; the deployed web app uses
