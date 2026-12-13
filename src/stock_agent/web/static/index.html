@@ -570,7 +570,7 @@
       let currentPrice = "";
       let priceChange = "";
       let ma50 = "";
-      let ma100 = "";
+      let ma200 = "";
       let maNote = "";
       let returnsText = "";
       let chartAnalysis = "";
@@ -630,7 +630,7 @@
               const m200 = trimmed.match(/SMA 200 days:\s*₹([\d,]+\.?\d*)/);
               if (m50) ma50 = m50[1];
               if (m200) ma200 = m200[1];
-              if (trimmed.includes("SMA") && trimmed.includes("days") && !m50 && !m100) {
+              if (trimmed.includes("SMA") && trimmed.includes("days") && !m50 && !m200) {
                 maNote = trimmed.replace(/\*\*/g, "").trim();
               }
             }
@@ -685,7 +685,7 @@
 
       // Render Moving Averages
       const maSection = document.getElementById("maSection");
-      if (ma50 || ma100) {
+      if (ma50 || ma200) {
         document.getElementById("ma50Value").textContent = ma50 ? `₹${ma50}` : "—";
         document.getElementById("ma200Value").textContent = ma200 ? `₹${ma200}` : "—";
         document.getElementById("maNote").textContent = maNote || "Moving averages indicate trend direction relative to current price.";
