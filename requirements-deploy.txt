@@ -9,3 +9,4 @@ requests>=2.32
 pandas>=2.2
 matplotlib>=3.8
 mplfinance
+six>=1.16
