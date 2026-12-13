@@ -26,9 +26,10 @@ MANIFEST
 # --- Virtual environments ---
 venv/
 .venv/
-env/
+/env/
 .env/
 .venv*/
+!src/stock_agent/env/
 pip-log.txt
 pip-delete-this-directory.txt
 

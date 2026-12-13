@@ -6,6 +6,10 @@ import os
 import sys
 from pathlib import Path
 
+# Force matplotlib to use a non-interactive Agg backend so chart generation
+# works in worker threads (e.g., FastAPI/uvicorn) without a GUI display.
+os.environ.setdefault("MPLBACKEND", "Agg")
+
 from dotenv import load_dotenv
 
 BASE_DIR = Path(__file__).resolve().parent.parent.parent.parent
