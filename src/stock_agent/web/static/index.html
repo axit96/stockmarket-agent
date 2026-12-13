@@ -17,6 +17,8 @@
       --accent-strong: #34d399;
       --danger: #fca5a5;
       --danger-bg: rgba(248, 113, 113, 0.10);
+      --positive: #4ade80;
+      --negative: #f87171;
       --shadow: 0 24px 60px rgba(0, 0, 0, 0.35);
     }
     @media (prefers-color-scheme: light) {
@@ -30,7 +32,8 @@
         --accent: #047857;
         --accent-strong: #059669;
         --danger: #b91c1c;
-        --danger-bg: rgba(185, 28, 28, 0.07);
+        --positive: #16a34a;
+        --negative: #dc2626;
         --shadow: 0 20px 50px rgba(15, 23, 42, 0.10);
       }
     }
@@ -47,7 +50,7 @@
         var(--bg);
       line-height: 1.55;
     }
-    .shell { width: min(900px, 100%); margin: 0 auto; }
+    .shell { width: min(940px, 100%); margin: 0 auto; }
     header { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 20px; }
     .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; letter-spacing: 0.01em; font-size: 18px; }
     .dot {
@@ -147,60 +150,199 @@
     @media (prefers-color-scheme: light) {
       .pill { background: rgba(15, 23, 42, 0.04); }
     }
-    .answer {
-      white-space: pre-wrap;
-      overflow-wrap: break-word;
-      font-size: 15px;
-      background: var(--bg-soft);
-      border: 1px solid var(--card-border);
-      border-radius: 14px;
-      padding: 18px;
-      line-height: 1.6;
+
+    /* ===== Analysis Output Styling ===== */
+    .analysis {
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
     }
-    .answer h1, .answer h2, .answer h3, .answer h4 {
-      margin-top: 18px; margin-bottom: 8px; color: var(--accent-strong);
-      font-weight: 700; border-bottom: 1px solid var(--card-border); padding-bottom: 4px;
+
+    /* Stock Name Header */
+    .stock-header {
+      background: linear-gradient(135deg, rgba(110, 231, 183, 0.12), rgba(96, 165, 250, 0.08));
+      border: 1px solid rgba(110, 231, 183, 0.25);
+      border-radius: 16px;
+      padding: 20px 22px;
     }
-    .answer h1 { font-size: 19px; }
-    .answer h2 { font-size: 17px; }
-    .answer h3 { font-size: 16px; }
-    .answer p { margin: 8px 0; }
-    .answer ul, .answer ol { margin: 8px 0 8px 20px; }
-    .answer li { margin: 4px 0; }
-    .answer table { width: 100%; border-collapse: collapse; margin: 10px 0; font-size: 13.5px; }
-    .answer th, .answer td { border: 1px solid var(--card-border); padding: 6px 8px; text-align: left; }
-    .answer th { background: rgba(0,0,0,0.15); }
-    .answer blockquote { border-left: 3px solid var(--accent); margin: 8px 0; padding: 6px 14px; color: var(--muted); background: rgba(0,0,0,0.08); border-radius: 0 6px 6px 0; }
-    .chart-card {
-      margin-top: 18px;
+    .stock-name {
+      font-size: 26px;
+      font-weight: 800;
+      margin: 0 0 6px;
+      letter-spacing: -0.01em;
+    }
+    .stock-ticker {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    /* Info Row */
+    .info-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 12px;
+    }
+    .info-card {
       background: var(--bg-soft);
       border: 1px solid var(--card-border);
       border-radius: 14px;
       padding: 16px;
     }
-    .chart-card figcaption {
-      color: var(--muted); font-size: 12px; margin-top: 10px;
+    .info-card-label {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      margin-bottom: 6px;
+      display: block;
     }
-    .chart-card img {
-      display: block; width: 100%; max-width: 700px; height: auto;
-      border-radius: 12px; border: 1px solid var(--card-border);
-      background: #fff; margin: 0 auto;
+    .info-card-value {
+      font-size: 15px;
+      color: var(--text);
+      word-break: break-all;
     }
-    .new-query {
-      margin-top: 20px;
-      padding-top: 20px;
-      border-top: 1px solid var(--card-border);
+
+    /* Price Card */
+    .price-card {
+      background: var(--bg-soft);
+      border: 1px solid var(--card-border);
+      border-radius: 18px;
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 10px;
+    }
+    .price-label {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+    .price-value {
+      font-size: 36px;
+      font-weight: 800;
+      line-height: 1;
+    }
+    .price-change {
+      font-size: 18px;
+      font-weight: 700;
+    }
+    .price-change.positive { color: var(--positive); }
+    .price-change.negative { color: var(--negative); }
+
+    /* Returns Grid */
+    .returns-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+    }
+    @media (min-width: 480px) {
+      .returns-grid { grid-template-columns: repeat(4, 1fr); }
+    }
+    .return-item {
+      background: var(--bg-soft);
+      border: 1px solid var(--card-border);
+      border-radius: 14px;
+      padding: 14px;
       text-align: center;
     }
-    .new-query button {
-      font: inherit; font-size: 13px; font-weight: 700;
-      color: var(--accent); background: transparent;
-      border: 1px solid rgba(110, 231, 183, 0.35);
-      border-radius: 10px; padding: 8px 18px; cursor: pointer;
+    .return-item-label {
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      margin-bottom: 6px;
+      display: block;
     }
-    .new-query button:hover {
-      background: rgba(110, 231, 183, 0.10);
+    .return-item-value {
+      font-size: 16px;
+      font-weight: 800;
     }
+    .return-item-value.positive { color: var(--positive); }
+    .return-item-value.negative { color: var(--negative); }
+
+    /* MA Analysis */
+    .ma-card {
+      background: var(--bg-soft);
+      border: 1px solid var(--card-border);
+      border-radius: 16px;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .ma-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 12px;
+    }
+    .ma-label {
+      font-size: 14px;
+      color: var(--text);
+    }
+    .ma-value {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--text);
+    }
+    .ma-note {
+      font-size: 13px;
+      color: var(--muted);
+      margin-top: 6px;
+      border-top: 1px solid var(--card-border);
+      padding-top: 10px;
+    }
+
+    /* Chart */
+    .chart-card {
+      margin-top: 6px;
+      background: var(--bg-soft);
+      border: 1px solid var(--card-border);
+      border-radius: 16px;
+      padding: 16px;
+      text-align: center;
+    }
+    .chart-card img {
+      display: block;
+      width: 100%;
+      max-width: 700px;
+      height: auto;
+      border-radius: 14px;
+      border: 1px solid var(--card-border);
+      background: #fff;
+      margin: 0 auto;
+    }
+    .chart-caption {
+      color: var(--muted);
+      font-size: 12px;
+      margin-top: 10px;
+      font-style: italic;
+    }
+
+    /* Chart Analysis Text */
+    .chart-analysis {
+      background: var(--bg-soft);
+      border: 1px solid var(--card-border);
+      border-radius: 16px;
+      padding: 20px;
+      font-size: 15px;
+      line-height: 1.7;
+    }
+    .chart-analysis h4 {
+      margin-top: 0;
+      margin-bottom: 10px;
+      color: var(--accent-strong);
+      font-size: 16px;
+    }
+
     footer {
       color: var(--muted); font-size: 11px;
       margin-top: 30px; text-align: center;
@@ -216,14 +358,15 @@
 
     <p class="lede">
       Ask about a stock, index, or comparison. The agent resolves the ticker, fetches
-      Yahoo Finance data, runs the numbers, and generates a chart when useful.
+      Yahoo Finance data, runs the numbers, and generates a candlestick chart with
+      moving averages.
     </p>
 
     <section class="panel">
       <form id="form">
         <label for="question">Your question</label>
         <textarea id="question" maxlength="1200" required
-          placeholder="e.g. Analyze TATASTEEL trend with chart"></textarea>
+          placeholder="e.g. Analyze TATASTEEL with chart"></textarea>
 
         <div class="examples" aria-label="Example questions">
           <button type="button" data-q="Analyze TATASTEEL trend with chart">TATASTEEL + chart</button>
@@ -248,11 +391,51 @@
 
     <article id="result" class="result" hidden>
       <div id="meta" class="meta"></div>
-      <div id="answer" class="answer"></div>
-      <div id="chartWrap" class="chart-card" hidden>
-        <img id="chart" alt="Generated price chart">
-        <figcaption id="chartCaption">Generated chart</figcaption>
+
+      <!-- Stock Name -->
+      <div id="stockNameSection" class="stock-header hidden">
+        <h1 id="stockName" class="stock-name"></h1>
+        <div id="stockTicker" class="stock-ticker"></div>
       </div>
+
+      <!-- Info Grid -->
+      <div id="infoGrid" class="info-grid hidden"></div>
+
+      <!-- Price Card -->
+      <div id="priceCard" class="price-card hidden">
+        <span id="priceLabel" class="price-label">Current Price</span>
+        <div id="priceValue" class="price-value">₹0.00</div>
+        <div id="priceChange" class="price-change"></div>
+      </div>
+
+      <!-- Moving Averages -->
+      <div id="maSection" class="ma-card hidden">
+        <div class="ma-row">
+          <span class="ma-label">SMA 50 Days</span>
+          <span id="ma50Value" class="ma-value">₹0.00</span>
+        </div>
+        <div class="ma-row">
+          <span class="ma-label">SMA 100 Days</span>
+          <span id="ma100Value" class="ma-value">₹0.00</span>
+        </div>
+        <div id="maNote" class="ma-note"></div>
+      </div>
+
+      <!-- Returns -->
+      <div id="returnsSection" class="returns-grid hidden"></div>
+
+      <!-- Chart -->
+      <div id="chartCard" class="chart-card hidden">
+        <img id="chartImg" alt="Generated candlestick chart">
+        <div id="chartCaption" class="chart-caption"></div>
+      </div>
+
+      <!-- Chart Analysis -->
+      <div id="chartAnalysisSection" class="chart-analysis hidden">
+        <h4>📉 Chart Analysis</h4>
+        <div id="chartAnalysis"></div>
+      </div>
+
       <div class="new-query">
         <button type="button" id="newQuery">Ask another question</button>
       </div>
@@ -273,9 +456,8 @@
     const errorBox = document.getElementById("error");
     const resultBox = document.getElementById("result");
     const metaBox = document.getElementById("meta");
-    const answerBox = document.getElementById("answer");
-    const chartWrap = document.getElementById("chartWrap");
-    const chartImg = document.getElementById("chart");
+    const chartWrap = document.getElementById("chartCard");
+    const chartImg = document.getElementById("chartImg");
     const chartCaption = document.getElementById("chartCaption");
     const newQueryBtn = document.getElementById("newQuery");
 
@@ -296,9 +478,13 @@
 
     newQueryBtn.addEventListener("click", () => {
       resultBox.hidden = true;
-      answerBox.innerHTML = "";
-      metaBox.textContent = "";
-      chartWrap.hidden = true;
+      document.getElementById("stockNameSection").hidden = true;
+      document.getElementById("infoGrid").hidden = true;
+      document.getElementById("priceCard").hidden = true;
+      document.getElementById("maSection").hidden = true;
+      document.getElementById("returnsSection").hidden = true;
+      document.getElementById("chartCard").hidden = true;
+      document.getElementById("chartAnalysisSection").hidden = true;
       chartImg.removeAttribute("src");
       errorBox.hidden = true;
       errorBox.textContent = "";
@@ -307,15 +493,11 @@
     });
 
     function setLoading(loading) {
-      // Always stop any running timer first
       if (ticker) { clearInterval(ticker); ticker = null; }
-
       runBtn.disabled = loading;
       runBtn.textContent = loading ? "Analyzing…" : "Analyze";
       statusBox.hidden = !loading;
-
       if (!loading) return;
-
       const started = Date.now();
       statusText.textContent = "Analyzing… 0s";
       ticker = setInterval(() => {
@@ -329,39 +511,219 @@
       errorBox.hidden = false;
     }
 
-    function clearOutput() {
-      errorBox.hidden = true;
-      errorBox.textContent = "";
-      resultBox.hidden = true;
-      answerBox.innerHTML = "";
-      metaBox.textContent = "";
-      chartWrap.hidden = true;
-      chartImg.removeAttribute("src");
+    function parsePriceChange(text) {
+      // Extract price and percentage from patterns like "₹187.97 (+2.45%)" or "₹187.97 (-2.45%)"
+      const match = text.match(/₹([\d,]+\.?\d*)\s*\(([+-]?[\d.]+)%\)/);
+      if (match) {
+        return { price: match[1], pct: match[2] };
+      }
+      return null;
     }
 
-    function pill(text) {
-      const span = document.createElement("span");
-      span.className = "pill";
-      span.textContent = text;
-      return span;
+    function formatReturnsGrid(text) {
+      // Parse lines like "- **52-Week Return:** +X.XX%" or "- **1-Year Return:** +X.XX%"
+      const lines = text.split("\n").filter(l => l.trim());
+      const returns = {};
+      lines.forEach(line => {
+        const m = line.match(/\*\*(52-Week|1-Year|3-Year|5-Year) Return:\*\*\s*([+-]?[\d.]+%)/);
+        if (m) {
+          const key = m[1].toLowerCase().replace("-", " ").replace("week", "week").replace("year", "year");
+          returns[key] = m[2];
+        }
+      });
+      return returns;
     }
 
     function render(data) {
+      // Meta
       metaBox.textContent = "";
-      (data.symbols || []).forEach((symbol) => metaBox.appendChild(pill(symbol)));
-      metaBox.appendChild(pill(`${data.turns} turns`));
-      metaBox.appendChild(pill(`${data.elapsed_s}s`));
+      (data.symbols || []).forEach((symbol) => {
+        const span = document.createElement("span");
+        span.className = "pill";
+        span.textContent = symbol;
+        metaBox.appendChild(span);
+      });
+      const turnsSpan = document.createElement("span");
+      turnsSpan.className = "pill";
+      turnsSpan.textContent = `${data.turns} turns`;
+      metaBox.appendChild(turnsSpan);
+      const timeSpan = document.createElement("span");
+      timeSpan.className = "pill";
+      timeSpan.textContent = `${data.elapsed_s}s`;
+      metaBox.appendChild(timeSpan);
 
-      // Render markdown as HTML so ####, **bold**, tables etc display properly
       const rawText = data.text || "No answer was produced.";
-      answerBox.innerHTML = marked.parse(rawText);
-      resultBox.hidden = false;
+      const lines = rawText.split("\n");
 
+      // Parse structured sections
+      let currentSection = null;
+      let stockName = "";
+      let stockTicker = "";
+      let dataRange = "";
+      let dataSource = "";
+      let currentPrice = "";
+      let priceChange = "";
+      let ma50 = "";
+      let ma100 = "";
+      let maNote = "";
+      let returnsText = "";
+      let chartAnalysis = "";
+
+      for (let i = 0; i < lines.length; i++) {
+        const line = lines[i];
+        const trimmed = line.trim();
+
+        if (trimmed.startsWith("## 📊 Stock Name")) {
+          currentSection = "name";
+          continue;
+        }
+        if (trimmed.startsWith("## 📅 Data Range & Source")) {
+          currentSection = "datarange";
+          continue;
+        }
+        if (trimmed.startsWith("## 💰 Current Price")) {
+          currentSection = "price";
+          continue;
+        }
+        if (trimmed.startsWith("## 📈 Moving Average Analysis")) {
+          currentSection = "ma";
+          continue;
+        }
+        if (trimmed.startsWith("## 📊 Historical Returns")) {
+          currentSection = "returns";
+          continue;
+        }
+        if (trimmed.startsWith("## 📉 Chart Analysis")) {
+          currentSection = "chartanalysis";
+          continue;
+        }
+
+        switch (currentSection) {
+          case "name":
+            if (trimmed && !trimmed.startsWith("##")) {
+              stockName = trimmed.replace(/\*\*/g, "").trim();
+            }
+            break;
+          case "datarange":
+            if (trimmed && !trimmed.startsWith("##")) {
+              dataRange += trimmed + " ";
+            }
+            break;
+          case "price":
+            if (trimmed && !trimmed.startsWith("##")) {
+              const pc = parsePriceChange(trimmed);
+              if (pc) {
+                currentPrice = pc.price;
+                priceChange = pc.pct;
+              }
+            }
+            break;
+          case "ma":
+            if (trimmed && !trimmed.startsWith("##")) {
+              const m50 = trimmed.match(/SMA 50 days:\s*₹([\d,]+\.?\d*)/);
+              const m100 = trimmed.match(/SMA 100 days:\s*₹([\d,]+\.?\d*)/);
+              if (m50) ma50 = m50[1];
+              if (m100) ma100 = m100[1];
+              if (trimmed.includes("SMA") && trimmed.includes("days") && !m50 && !m100) {
+                maNote = trimmed.replace(/\*\*/g, "").trim();
+              }
+            }
+            break;
+          case "returns":
+            if (trimmed && !trimmed.startsWith("##")) {
+              returnsText += trimmed + "\n";
+            }
+            break;
+          case "chartanalysis":
+            if (trimmed && !trimmed.startsWith("##")) {
+              chartAnalysis += trimmed + "\n";
+            }
+            break;
+        }
+      }
+
+      // Render Stock Name
+      const stockNameEl = document.getElementById("stockNameSection");
+      const stockNameDisplay = document.getElementById("stockName");
+      const stockTickerDisplay = document.getElementById("stockTicker");
+      if (stockName) {
+        stockNameDisplay.textContent = stockName;
+        stockTickerDisplay.textContent = stockTicker || (data.symbols?.[0] || "");
+        stockNameEl.hidden = false;
+      }
+
+      // Render Info Grid
+      const infoGrid = document.getElementById("infoGrid");
+      if (dataRange) {
+        infoGrid.innerHTML = "";
+        const drCard = document.createElement("div");
+        drCard.className = "info-card";
+        drCard.innerHTML = `<span class="info-card-label">Data Range</span><span class="info-card-value">${dataRange.trim()}</span>`;
+        infoGrid.appendChild(drCard);
+        const srcCard = document.createElement("div");
+        srcCard.className = "info-card";
+        srcCard.innerHTML = `<span class="info-card-label">Source</span><span class="info-card-value">Yahoo Finance (daily OHLCV)</span>`;
+        infoGrid.appendChild(srcCard);
+        infoGrid.hidden = false;
+      }
+
+      // Render Price Card
+      const priceCard = document.getElementById("priceCard");
+      if (currentPrice) {
+        document.getElementById("priceValue").textContent = `₹${currentPrice}`;
+        const changeEl = document.getElementById("priceChange");
+        changeEl.textContent = priceChange;
+        changeEl.className = "price-change " + (priceChange.startsWith("-") ? "negative" : "positive");
+        priceCard.hidden = false;
+      }
+
+      // Render Moving Averages
+      const maSection = document.getElementById("maSection");
+      if (ma50 || ma100) {
+        document.getElementById("ma50Value").textContent = ma50 ? `₹${ma50}` : "—";
+        document.getElementById("ma100Value").textContent = ma100 ? `₹${ma100}` : "—";
+        document.getElementById("maNote").textContent = maNote || "Moving averages indicate trend direction relative to current price.";
+        maSection.hidden = false;
+      }
+
+      // Render Returns
+      const returnsSection = document.getElementById("returnsSection");
+      const returns = formatReturnsGrid(returnsText);
+      if (Object.keys(returns).length > 0) {
+        returnsSection.innerHTML = "";
+        const labels = {
+          "52-week": "52-Week",
+          "1-year": "1-Year",
+          "3-year": "3-Year",
+          "5-year": "5-Year",
+        };
+        Object.entries(returns).forEach(([key, val]) => {
+          const item = document.createElement("div");
+          item.className = "return-item";
+          item.innerHTML = `
+            <span class="return-item-label">${labels[key] || key} Return</span>
+            <span class="return-item-value ${val.startsWith("-") ? "negative" : "positive"}">${val}</span>
+          `;
+          returnsSection.appendChild(item);
+        });
+        returnsSection.hidden = false;
+      }
+
+      // Render Chart
       if (data.chart_url) {
         chartImg.src = `${data.chart_url}?t=${Date.now()}`;
-        chartCaption.textContent = "Generated price chart";
+        chartCaption.textContent = "Candlestick chart with SMA50 & SMA200";
         chartWrap.hidden = false;
       }
+
+      // Render Chart Analysis
+      const caSection = document.getElementById("chartAnalysisSection");
+      if (chartAnalysis.trim()) {
+        document.getElementById("chartAnalysis").innerHTML = marked.parse(chartAnalysis.trim());
+        caSection.hidden = false;
+      }
+
+      resultBox.hidden = false;
     }
 
     form.addEventListener("submit", async (event) => {
@@ -371,6 +733,19 @@
         showError("Please enter a question.");
         return;
       }
+
+      // Hide all result sections
+      resultBox.hidden = true;
+      document.getElementById("stockNameSection").hidden = true;
+      document.getElementById("infoGrid").hidden = true;
+      document.getElementById("priceCard").hidden = true;
+      document.getElementById("maSection").hidden = true;
+      document.getElementById("returnsSection").hidden = true;
+      document.getElementById("chartCard").hidden = true;
+      document.getElementById("chartAnalysisSection").hidden = true;
+      chartImg.removeAttribute("src");
+      errorBox.hidden = true;
+      errorBox.textContent = "";
 
       clearOutput();
       setLoading(true);

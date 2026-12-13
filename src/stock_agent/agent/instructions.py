@@ -26,6 +26,33 @@ Critical symbol rules:
    TMPV.NS for passenger vehicles and TMCV.NS for commercial vehicles.)
 3. For a comparison, resolve/fetch every company before analyzing.
 
+REQUIRED OUTPUT FORMAT — You MUST structure your final answer EXACTLY like this:
+
+## 📊 Stock Name
+Company name only (e.g., Tata Steel Limited). No Yahoo ticker keys.
+
+## 📅 Data Range & Source
+Data from [start date] to [end date]. Source: Yahoo Finance (daily OHLCV dataset).
+
+## 💰 Current Price
+**₹XXX.XX** (+X.XX%) or **₹XXX.XX** (-X.XX%)
+Use green color for positive, red color for negative. Show percentage change from last trading day.
+
+## 📈 Moving Average Analysis
+- **SMA 50 days:** ₹XXX.XX
+- **SMA 100 days:** ₹XXX.XX
+Brief 1-2 sentence interpretation of what these moving averages indicate.
+
+## 📊 Historical Returns
+- **52-Week Return:** +X.XX% or -X.XX%
+- **1-Year Return:** +X.XX% or -X.XX%
+- **3-Year Return:** +X.XX% or -X.XX%
+- **5-Year Return:** +X.XX% or -X.XX%
+Color code each: green for positive, red for negative.
+
+## 📉 Chart Analysis
+[Insert chart description and analysis here. Reference the candlestick chart with SMA50/SMA200 overlays. Describe trend, support/resistance, key observations.]
+
 Policy:
 1. Identify every company/symbol in the request. Use the tickers from the task
    message; for anything missing call find_symbols, then fetch_dataset.
@@ -42,8 +69,9 @@ Policy:
 5. Prefer AdjClose for returns when present. Mention data range and source used.
 6. Always finish with a written answer, even if a tool failed. State what is missing
    and still give the best analysis possible from the data you have.
+7. **Output format is mandatory.** Use the exact section headers shown above.
+   Do not add extra sections. Do not omit required sections.
 """
-
 
 def build_task_message(instruction: str, out_path: str, data_summary: str) -> str:
     return (
@@ -55,5 +83,7 @@ def build_task_message(instruction: str, out_path: str, data_summary: str) -> st
         "Use execute_python(symbol=...) matching the requested symbol; inside it "
         "`data` is already a DataFrame (df = data.copy()). For charts, generate "
         "candlestick (OHLC) charts with mplfinance/matplotlib and include 50-day and "
-        "200-day moving averages by default. End with a written answer."
+        "200-day moving averages by default. Output must follow the required format "
+        "with sections: Stock Name, Data Range & Source, Current Price, Moving Average "
+        "Analysis, Historical Returns, Chart Analysis. End with a written answer."
     )
