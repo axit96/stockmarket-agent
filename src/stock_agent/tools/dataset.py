@@ -138,21 +138,25 @@ def _preview(df: pd.DataFrame, n: int = 3) -> list[dict]:
 
 
 def _load_dataset(
-    symbol: str, interval: str, use_cache: bool
+    symbol: str, interval: str, start: str, end: str, use_cache: bool
 ) -> tuple[Path, str]:
     """Reuse a local CSV when present, else download one from Yahoo.
 
-    Date range is ALWAYS locked to 5 years (DEFAULT_START -> DEFAULT_END).
-    The LLM cannot override start/end dates.
+    Date range defaults to 5 years (DEFAULT_START -> DEFAULT_END).
+    If start/end are provided (user specified a date), use those instead.
+    When explicit dates are given, cache is bypassed to ensure accuracy.
     """
-    path = _find_local(symbol, interval) if use_cache else None
+    # Bypass cache when explicit dates are provided — ensure exact range
+    explicit_dates = (start is not None) or (end is not None)
+    effective_use_cache = use_cache and not explicit_dates
+    path = _find_local(symbol, interval) if effective_use_cache else None
     if path is not None:
         source = "local" if STORE_ARTIFACTS in path.parents else "cache"
         return path, source
-    path = cache_path_for(symbol, interval, DEFAULT_START, DEFAULT_END)
-    if use_cache and path.is_file():
+    path = cache_path_for(symbol, interval, start, end)
+    if effective_use_cache and path.is_file():
         return path, "cache"
-    _download(symbol, interval, DEFAULT_START, DEFAULT_END, path)
+    _download(symbol, interval, start, end, path)
     return path, "fetched"
 
 
@@ -168,19 +172,24 @@ def _resolve_fallback(raw: str, failed: str) -> str | None:
 def fetch_dataset(
     symbol: str = "TATASTEEL.NS",
     interval: str = "1d",
+    start: str | None = None,
+    end: str | None = None,
     use_cache: bool = True,
 ) -> str:
     """Fetch/reuse one OHLCV dataset; return JSON with path + shape + preview.
 
-    Date range is locked to 5 years (DEFAULT_START -> DEFAULT_END).
-    The LLM cannot override start/end dates.
+    Date range defaults to 5 years (DEFAULT_START -> DEFAULT_END).
+    If the user specified a date/year, pass start/end and those dates are used.
     """
     raw = (symbol or "").strip()
     sym = normalize_symbol(raw)
     resolved_from = None
+    # Default to 5 years when caller does not specify dates
+    eff_start = start or DEFAULT_START
+    eff_end = end or DEFAULT_END
     try:
         try:
-            path, source = _load_dataset(sym, interval, use_cache)
+            path, source = _load_dataset(sym, interval, eff_start, eff_end, use_cache)
         except Exception as first_exc:
             fallback = _resolve_fallback(raw, sym)
             if not fallback:
@@ -188,7 +197,7 @@ def fetch_dataset(
             logger.info("Dataset %s unavailable; retrying as %s", sym, fallback)
             resolved_from = sym
             sym = fallback
-            path, source = _load_dataset(sym, interval, start, end, use_cache)
+            path, source = _load_dataset(sym, interval, eff_start, eff_end, use_cache)
 
         df = pd.read_csv(path)
         date_col = "Date" if "Date" in df.columns else (

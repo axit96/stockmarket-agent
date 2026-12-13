@@ -39,15 +39,17 @@ _DECLS = [
         name="fetch_dataset",
         description=(
             "Fetch or reuse OHLCV data for one finalized Yahoo ticker. "
-            "Returns a CSV file path, rows, date range (always last 5 years), "
-            "columns and a small preview. Date range is locked to 5 years — "
-            "the LLM cannot override start/end dates."
+            "Returns a CSV file path, rows, date range, columns and a small preview. "
+            "Defaults to last 5 years; if the user specifies a date/year, pass "
+            "start (YYYY-MM-DD) and/or end (YYYY-MM-DD) to override."
         ),
         parameters={
             "type": "OBJECT",
             "properties": {
                 "symbol": {"type": "STRING", "description": "Final Yahoo ticker, e.g. TATASTEEL.NS, AAPL, ^NSEI"},
                 "interval": {"type": "STRING", "description": "'1d' for years, '1m' for last ~60d"},
+                "start": {"type": "STRING", "description": "Optional start date YYYY-MM-DD (defaults to 5 years ago)"},
+                "end": {"type": "STRING", "description": "Optional end date YYYY-MM-DD (defaults to today)"},
             },
             "required": ["symbol"],
         },
