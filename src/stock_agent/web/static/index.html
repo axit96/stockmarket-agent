@@ -557,7 +557,9 @@
       metaBox.appendChild(timeSpan);
 
       const rawText = data.text || "No answer was produced.";
-      const lines = rawText.split("\n");
+      // Strip any HTML tags the LLM may have included (e.g., <span style=...>)
+      const cleanText = rawText.replace(/<[^>]*>/g, "");
+      const lines = cleanText.split("\n");
 
       // Parse structured sections
       let currentSection = null;
