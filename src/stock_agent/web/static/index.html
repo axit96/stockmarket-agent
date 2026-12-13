@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Stock Market Analyst</title>
+  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
   <style>
     :root {
       --bg: #0b1020;
@@ -148,7 +149,7 @@
     }
     .answer {
       white-space: pre-wrap;
-      overflow-wrap: anywhere;
+      overflow-wrap: break-word;
       font-size: 15px;
       background: var(--bg-soft);
       border: 1px solid var(--card-border);
@@ -156,6 +157,20 @@
       padding: 18px;
       line-height: 1.6;
     }
+    .answer h1, .answer h2, .answer h3, .answer h4 {
+      margin-top: 18px; margin-bottom: 8px; color: var(--accent-strong);
+      font-weight: 700; border-bottom: 1px solid var(--card-border); padding-bottom: 4px;
+    }
+    .answer h1 { font-size: 19px; }
+    .answer h2 { font-size: 17px; }
+    .answer h3 { font-size: 16px; }
+    .answer p { margin: 8px 0; }
+    .answer ul, .answer ol { margin: 8px 0 8px 20px; }
+    .answer li { margin: 4px 0; }
+    .answer table { width: 100%; border-collapse: collapse; margin: 10px 0; font-size: 13.5px; }
+    .answer th, .answer td { border: 1px solid var(--card-border); padding: 6px 8px; text-align: left; }
+    .answer th { background: rgba(0,0,0,0.15); }
+    .answer blockquote { border-left: 3px solid var(--accent); margin: 8px 0; padding: 6px 14px; color: var(--muted); background: rgba(0,0,0,0.08); border-radius: 0 6px 6px 0; }
     .chart-card {
       margin-top: 18px;
       background: var(--bg-soft);
@@ -281,7 +296,7 @@
 
     newQueryBtn.addEventListener("click", () => {
       resultBox.hidden = true;
-      answerBox.textContent = "";
+      answerBox.innerHTML = "";
       metaBox.textContent = "";
       chartWrap.hidden = true;
       chartImg.removeAttribute("src");
@@ -318,7 +333,7 @@
       errorBox.hidden = true;
       errorBox.textContent = "";
       resultBox.hidden = true;
-      answerBox.textContent = "";
+      answerBox.innerHTML = "";
       metaBox.textContent = "";
       chartWrap.hidden = true;
       chartImg.removeAttribute("src");
@@ -337,7 +352,9 @@
       metaBox.appendChild(pill(`${data.turns} turns`));
       metaBox.appendChild(pill(`${data.elapsed_s}s`));
 
-      answerBox.textContent = data.text || "No answer was produced.";
+      // Render markdown as HTML so ####, **bold**, tables etc display properly
+      const rawText = data.text || "No answer was produced.";
+      answerBox.innerHTML = marked.parse(rawText);
       resultBox.hidden = false;
 
       if (data.chart_url) {
