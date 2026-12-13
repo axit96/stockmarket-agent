@@ -1,0 +1,10 @@
+# Runtime dependencies for the deployed web app (analysis only).
+# Local development can keep using requirements.txt.
+google-genai>=1.32
+fastapi>=0.115
+uvicorn[standard]>=0.30
+pydantic>=2.8
+python-dotenv>=1.0
+requests>=2.32
+pandas>=2.2
+matplotlib>=3.8

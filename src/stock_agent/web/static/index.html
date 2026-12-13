@@ -1,0 +1,332 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Stock Market Analyst</title>
+  <style>
+    :root {
+      --bg: #0b1020;
+      --bg-soft: #121a30;
+      --card: rgba(255, 255, 255, 0.045);
+      --card-border: rgba(255, 255, 255, 0.10);
+      --text: #e8edf8;
+      --muted: #96a2bd;
+      --accent: #6ee7b7;
+      --accent-strong: #34d399;
+      --danger: #fca5a5;
+      --danger-bg: rgba(248, 113, 113, 0.10);
+      --shadow: 0 24px 60px rgba(0, 0, 0, 0.35);
+    }
+    @media (prefers-color-scheme: light) {
+      :root {
+        --bg: #f4f7fb;
+        --bg-soft: #ffffff;
+        --card: rgba(15, 23, 42, 0.035);
+        --card-border: rgba(15, 23, 42, 0.10);
+        --text: #111827;
+        --muted: #5b6475;
+        --accent: #047857;
+        --accent-strong: #059669;
+        --danger: #b91c1c;
+        --danger-bg: rgba(185, 28, 28, 0.07);
+        --shadow: 0 20px 50px rgba(15, 23, 42, 0.10);
+      }
+    }
+    * { box-sizing: border-box; }
+    html, body { min-height: 100%; }
+    body {
+      margin: 0;
+      padding: 32px 16px 48px;
+      font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      color: var(--text);
+      background:
+        radial-gradient(900px 500px at 15% -10%, rgba(110, 231, 183, 0.14), transparent 60%),
+        radial-gradient(700px 400px at 100% 0%, rgba(96, 165, 250, 0.12), transparent 55%),
+        var(--bg);
+      line-height: 1.55;
+    }
+    .shell { width: min(880px, 100%); margin: 0 auto; }
+    header { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; letter-spacing: 0.01em; }
+    .dot {
+      width: 10px; height: 10px; border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 0 5px rgba(110, 231, 183, 0.14);
+    }
+    .badge {
+      font-size: 12px; font-weight: 600; letter-spacing: 0.03em;
+      padding: 6px 10px; border-radius: 999px;
+      color: var(--accent);
+      background: rgba(110, 231, 183, 0.09);
+      border: 1px solid rgba(110, 231, 183, 0.28);
+      white-space: nowrap;
+    }
+    .lede { color: var(--muted); margin: 14px 0 22px; max-width: 60ch; }
+    .panel {
+      background: var(--card);
+      border: 1px solid var(--card-border);
+      border-radius: 18px;
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(10px);
+      padding: 20px;
+    }
+    label { display: block; font-size: 13px; font-weight: 650; color: var(--muted); margin-bottom: 8px; }
+    textarea {
+      width: 100%; min-height: 104px; resize: vertical;
+      padding: 14px 15px;
+      font: inherit; color: var(--text);
+      background: rgba(0, 0, 0, 0.16);
+      border: 1px solid var(--card-border);
+      border-radius: 13px;
+      outline: none;
+      transition: border-color 0.15s, box-shadow 0.15s;
+    }
+    @media (prefers-color-scheme: light) {
+      textarea { background: #fff; }
+    }
+    textarea:focus {
+      border-color: rgba(110, 231, 183, 0.55);
+      box-shadow: 0 0 0 4px rgba(110, 231, 183, 0.10);
+    }
+    .examples { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 16px; }
+    .examples button {
+      font: inherit; font-size: 12.5px;
+      color: var(--muted); background: transparent;
+      border: 1px solid var(--card-border);
+      border-radius: 999px; padding: 6px 11px; cursor: pointer;
+      transition: color 0.15s, border-color 0.15s, background 0.15s;
+    }
+    .examples button:hover {
+      color: var(--text); border-color: rgba(110, 231, 183, 0.45);
+      background: rgba(110, 231, 183, 0.06);
+    }
+    .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .hint { color: var(--muted); font-size: 12.5px; }
+    .run {
+      font: inherit; font-weight: 700;
+      color: #06251b;
+      background: linear-gradient(180deg, var(--accent), var(--accent-strong));
+      border: 0; border-radius: 12px;
+      padding: 11px 22px; cursor: pointer;
+      box-shadow: 0 8px 22px rgba(52, 211, 153, 0.22);
+      transition: transform 0.12s, filter 0.12s;
+    }
+    .run:hover { filter: brightness(1.04); transform: translateY(-1px); }
+    .run:disabled { cursor: progress; filter: grayscale(0.15) brightness(0.9); transform: none; }
+    .status {
+      display: flex; align-items: center; gap: 10px;
+      margin-top: 18px; color: var(--muted); font-size: 14px;
+    }
+    .spinner {
+      width: 16px; height: 16px; border-radius: 50%;
+      border: 2px solid rgba(110, 231, 183, 0.22);
+      border-top-color: var(--accent);
+      animation: spin 0.8s linear infinite;
+      flex: none;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .error {
+      margin-top: 18px; padding: 13px 15px;
+      color: var(--danger); background: var(--danger-bg);
+      border: 1px solid rgba(248, 113, 113, 0.25);
+      border-radius: 12px; font-size: 14px;
+    }
+    .result { margin-top: 20px; }
+    .meta {
+      display: flex; flex-wrap: wrap; gap: 8px;
+      color: var(--muted); font-size: 12.5px; margin-bottom: 12px;
+    }
+    .pill {
+      padding: 4px 9px; border-radius: 999px;
+      border: 1px solid var(--card-border);
+      background: rgba(0, 0, 0, 0.12);
+    }
+    @media (prefers-color-scheme: light) {
+      .pill { background: rgba(15, 23, 42, 0.04); }
+    }
+    .answer {
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      font-size: 15.5px;
+      background: var(--bg-soft);
+      border: 1px solid var(--card-border);
+      border-radius: 14px;
+      padding: 18px;
+    }
+    figure { margin: 16px 0 0; }
+    figure img {
+      display: block; width: 100%; height: auto;
+      border-radius: 14px; border: 1px solid var(--card-border);
+      background: #fff;
+    }
+    figcaption { color: var(--muted); font-size: 12px; margin-top: 7px; }
+    footer {
+      color: var(--muted); font-size: 12px;
+      margin-top: 22px; text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <header>
+      <div class="brand"><span class="dot" aria-hidden="true"></span> Stock Market Analyst</div>
+      <span class="badge">Analysis only · no orders</span>
+    </header>
+
+    <p class="lede">
+      Ask about a stock, index, or comparison. The agent resolves the ticker, fetches
+      Yahoo Finance data, and runs the numbers.
+    </p>
+
+    <section class="panel">
+      <form id="form">
+        <label for="question">Your question</label>
+        <textarea id="question" maxlength="1200" required
+          placeholder="e.g. Compare RELIANCE vs TATASTEEL over the last 5 years"></textarea>
+
+        <div class="examples" aria-label="Example questions">
+          <button type="button" data-q="Analyze TATASTEEL trend with MA50 vs MA200">TATASTEEL trend</button>
+          <button type="button" data-q="Compare RELIANCE vs TATASTEEL over the last 5 years">Compare stocks</button>
+          <button type="button" data-q="Plot NIFTY 50 Close over time">Plot NIFTY</button>
+          <button type="button" data-q="Compare tatamotors and mahindra">Tata Motors vs M&amp;M</button>
+        </div>
+
+        <div class="row">
+          <span class="hint">Usually 10–120 seconds.</span>
+          <button class="run" id="run" type="submit">Analyze</button>
+        </div>
+      </form>
+
+      <div id="status" class="status" hidden aria-live="polite">
+        <span class="spinner" aria-hidden="true"></span>
+        <span id="statusText">Analyzing…</span>
+      </div>
+
+      <div id="error" class="error" hidden role="alert"></div>
+    </section>
+
+    <article id="result" class="result" hidden>
+      <div id="meta" class="meta"></div>
+      <div id="answer" class="answer"></div>
+      <figure id="chartWrap" hidden>
+        <img id="chart" alt="Generated price chart">
+        <figcaption>Generated chart</figcaption>
+      </figure>
+    </article>
+
+    <footer>
+      Educational analysis only. Not investment advice. This app does not connect
+      to a broker and does not place buy or sell orders.
+    </footer>
+  </main>
+
+  <script>
+    const form = document.getElementById("form");
+    const question = document.getElementById("question");
+    const runBtn = document.getElementById("run");
+    const statusBox = document.getElementById("status");
+    const statusText = document.getElementById("statusText");
+    const errorBox = document.getElementById("error");
+    const resultBox = document.getElementById("result");
+    const metaBox = document.getElementById("meta");
+    const answerBox = document.getElementById("answer");
+    const chartWrap = document.getElementById("chartWrap");
+    const chartImg = document.getElementById("chart");
+
+    let ticker = null;
+
+    document.querySelectorAll("[data-q]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        question.value = btn.dataset.q;
+        question.focus();
+      });
+    });
+
+    question.addEventListener("keydown", (event) => {
+      if ((event.metaKey || event.ctrlKey) && event.key === "Enter") {
+        form.requestSubmit();
+      }
+    });
+
+    function setLoading(loading) {
+      runBtn.disabled = loading;
+      runBtn.textContent = loading ? "Analyzing…" : "Analyze";
+      statusBox.hidden = !loading;
+      if (ticker) { clearInterval(ticker); ticker = null; }
+      if (!loading) return;
+      const started = Date.now();
+      statusText.textContent = "Analyzing… 0s";
+      ticker = setInterval(() => {
+        const secs = Math.floor((Date.now() - started) / 1000);
+        statusText.textContent = `Analyzing… ${secs}s`;
+      }, 1000);
+    }
+
+    function showError(message) {
+      errorBox.textContent = message;
+      errorBox.hidden = false;
+    }
+
+    function clearOutput() {
+      errorBox.hidden = true;
+      errorBox.textContent = "";
+      resultBox.hidden = true;
+      answerBox.textContent = "";
+      metaBox.textContent = "";
+      chartWrap.hidden = true;
+      chartImg.removeAttribute("src");
+    }
+
+    function pill(text) {
+      const span = document.createElement("span");
+      span.className = "pill";
+      span.textContent = text;
+      return span;
+    }
+
+    function render(data) {
+      metaBox.textContent = "";
+      (data.symbols || []).forEach((symbol) => metaBox.appendChild(pill(symbol)));
+      metaBox.appendChild(pill(`${data.turns} turns`));
+      metaBox.appendChild(pill(`${data.elapsed_s}s`));
+
+      answerBox.textContent = data.text || "No answer was produced.";
+      resultBox.hidden = false;
+
+      if (data.chart_url) {
+        chartImg.src = `${data.chart_url}?t=${Date.now()}`;
+        chartWrap.hidden = false;
+      }
+    }
+
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const instruction = question.value.trim();
+      if (instruction.length < 2) {
+        showError("Please enter a question.");
+        return;
+      }
+
+      clearOutput();
+      setLoading(true);
+      try {
+        const response = await fetch("/api/analyze", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ instruction }),
+        });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) {
+          throw new Error(data.detail || `Request failed (${response.status}).`);
+        }
+        render(data);
+      } catch (error) {
+        showError(error.message || "Something went wrong. Please retry.");
+      } finally {
+        setLoading(false);
+      }
+    });
+  </script>
+</body>
+</html>
