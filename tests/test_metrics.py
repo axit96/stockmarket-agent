@@ -28,6 +28,30 @@ class CalculateStockMetricsTests(unittest.TestCase):
 
         self.assertIsNone(result["sma_50"])
         self.assertIsNone(result["sma_200"])
+        self.assertIsNone(result["return_52w"])
+        self.assertIsNone(result["return_1y"])
+        self.assertIsNone(result["return_3y"])
+        self.assertIsNone(result["return_5y"])
+
+    def test_historical_returns_use_last_available_adjusted_close(self):
+        data = pd.DataFrame({
+            "Date": pd.to_datetime([
+                "2019-01-01",
+                "2020-01-01",
+                "2022-01-01",
+                "2024-01-01",
+                "2025-01-01",
+            ]),
+            "Close": [100, 200, 300, 400, 500],
+            "AdjClose": [50, 100, 150, 200, 250],
+        })
+
+        result = calculate_stock_metrics(data, "TEST.NS")
+
+        self.assertEqual(result["return_52w"], 25.0)
+        self.assertEqual(result["return_1y"], 25.0)
+        self.assertEqual(result["return_3y"], 66.67)
+        self.assertEqual(result["return_5y"], 150.0)
 
 
 if __name__ == "__main__":

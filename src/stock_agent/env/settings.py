@@ -22,7 +22,7 @@ STORE_DIR = Path(os.getenv("STORE_DIR", str(BASE_DIR / "store"))).expanduser()
 if not STORE_DIR.is_absolute():
     STORE_DIR = (BASE_DIR / STORE_DIR).resolve()
 
-CSV_PATH = STORE_DIR / "artifacts" / "TATASTEEL_5Y_daily.csv"
+CSV_PATH = STORE_DIR / "artifacts" / "TATASTEEL_10Y_daily.csv"
 STORE_ARTIFACTS = STORE_DIR / "artifacts"
 STORE_CACHE = STORE_DIR / "cache"
 STORE_CHARTS = STORE_DIR / "charts"
@@ -31,9 +31,8 @@ DEFAULT_OUT_PATH = "chart_v1.png"
 DEFAULT_INSTRUCTION = "Analyze TATASTEEL trend"
 DEFAULT_SYMBOL = "TATASTEEL.NS"
 
-# Kill switch for the LLM-generated Python tool. Keep 1 for normal analysis;
-# set 0 to disable code execution entirely in a public deployment.
-ALLOW_CODE_EXECUTION = os.getenv("ALLOW_CODE_EXECUTION", "1").lower() not in (
+# Opt-in for the LLM-generated Python tool. It is not a process sandbox.
+ALLOW_CODE_EXECUTION = os.getenv("ALLOW_CODE_EXECUTION", "0").lower() not in (
     "0", "false", "no", "off",
 )
 

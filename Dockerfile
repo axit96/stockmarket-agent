@@ -5,6 +5,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONPATH=/app/src \
     MPLBACKEND=Agg \
     MPLCONFIGDIR=/tmp/matplotlib \
+    APP_ENV=production \
     PORT=8000
 
 WORKDIR /app
@@ -28,6 +29,6 @@ USER app
 EXPOSE 8000
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
-    CMD curl -fsS "http://127.0.0.1:${PORT:-8000}/healthz" || exit 1
+    CMD curl -fsS "http://127.0.0.1:${PORT:-8000}/health" || exit 1
 
-CMD ["sh", "-c", "exec uvicorn stock_agent.web.app:app --host 0.0.0.0 --port ${PORT:-8000}"]
+CMD ["sh", "-c", "export APP_ENV=production; exec uvicorn stock_agent.web.app:app --host 0.0.0.0 --port ${PORT:-8000}"]

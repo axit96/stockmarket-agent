@@ -1,9 +1,8 @@
 """Tool: fetch a Yahoo OHLCV dataset for one finalized symbol.
 
 Returns JSON metadata (file path, rows, columns, date range, source, preview)
-so the agent/controller can load the CSV directly. Reuses artifacts/cache when
-an existing file covers the symbol+interval; otherwise downloads from Yahoo and
-writes store/cache/<CODE>_<RANGE>_<INTERVAL>.csv.
+so the agent/controller can load the CSV directly. Reuses fresh artifacts/cache
+only when the stored period matches; otherwise downloads from Yahoo.
 """
 from __future__ import annotations
 
@@ -19,7 +18,7 @@ from stock_agent.data.symbols import normalize_symbol, resolve_symbol
 from stock_agent.env.settings import STORE_ARTIFACTS, STORE_CACHE, logger
 
 _UA = {"User-Agent": "Mozilla/5.0"}
-_DEFAULT_LOOKBACK_DAYS = round(365.25 * 5)
+_DEFAULT_LOOKBACK_DAYS = round(365.25 * 10)
 _LEGACY_FREQ = {"daily": "1d", "weekly": "1wk", "monthly": "1mo", "yearly": "1y"}
 _INTERVAL_CODES = {
     "1m", "2m", "5m", "15m", "30m", "60m", "90m", "1h", "1d", "5d",
@@ -65,13 +64,13 @@ def _is_fresh_local(path: Path, interval: str, today: date | None = None) -> boo
 
 
 def _range_label(start: str, end: str) -> str:
-    """Map a YYYY-MM-DD span to a short tag: 5Y, 10Y, 3M, 8D."""
+    """Map a YYYY-MM-DD span to a short tag such as 10Y, 3M, or 8D."""
     try:
         d1 = datetime.strptime(start, "%Y-%m-%d")
         d2 = datetime.strptime(end, "%Y-%m-%d")
         days = max((d2 - d1).days, 1)
     except Exception:
-        return "5Y"
+        return "10Y"
     if days >= 730:
         return f"{round(days / 365.25)}Y"
     if days >= 90:
@@ -79,10 +78,62 @@ def _range_label(start: str, end: str) -> str:
     return f"{days}D"
 
 
-def cache_path_for(symbol: str, interval: str, start: str, end: str) -> Path:
-    """Canonical cache name: <CODE>_<RANGE>_<INTERVAL>.csv (e.g. RELIANCE_NS_5Y_1d)."""
+def cache_path_for(
+    symbol: str,
+    interval: str,
+    start: str,
+    end: str,
+    *,
+    explicit_dates: bool = False,
+) -> Path:
+    """Return a cache name that separates explicit periods from default ranges."""
     safe = symbol.replace("^", "").replace(".", "_").upper()
-    return STORE_CACHE / f"{safe}_{_range_label(start, end)}_{interval}.csv"
+    range_key = (
+        f"{start.replace('-', '')}_{end.replace('-', '')}"
+        if explicit_dates else _range_label(start, end)
+    )
+    return STORE_CACHE / f"{safe}_{range_key}_{interval}.csv"
+
+
+def _range_metadata_path(path: Path) -> Path:
+    return path.with_suffix(".meta.json")
+
+
+def _write_range_metadata(path: Path, start: str, end: str) -> None:
+    metadata_path = _range_metadata_path(path)
+    try:
+        metadata_path.write_text(
+            json.dumps({"requested_start": start, "requested_end": end}),
+            encoding="utf-8",
+        )
+    except OSError as exc:
+        logger.warning("Could not save cache range metadata for %s: %s", path, exc)
+
+
+def _covers_requested_start(path: Path, start: str) -> bool:
+    """Reject datasets fetched for a different period, even if they contain more rows."""
+    requested_start = date.fromisoformat(start)
+    try:
+        metadata = json.loads(_range_metadata_path(path).read_text(encoding="utf-8"))
+        cached_start = date.fromisoformat(metadata["requested_start"])
+    except (OSError, ValueError, KeyError, TypeError, json.JSONDecodeError):
+        try:
+            columns = pd.read_csv(path, nrows=0).columns
+            date_col = "Date" if "Date" in columns else (
+                "Datetime" if "Datetime" in columns else None
+            )
+            if date_col is None:
+                return False
+            dates = pd.to_datetime(
+                pd.read_csv(path, usecols=[date_col])[date_col], errors="coerce"
+            ).dropna()
+            if dates.empty:
+                return False
+            cached_start = dates.min().date()
+        except (OSError, ValueError, pd.errors.ParserError) as exc:
+            logger.info("Ignoring dataset without range coverage %s: %s", path, exc)
+            return False
+    return abs((cached_start - requested_start).days) <= 7
 
 
 def _base(symbol: str) -> str:
@@ -105,11 +156,15 @@ def _matches_symbol(path: Path, base: str) -> bool:
     return re.search(rf"(^|_){re.escape(base)}(_|$)", path.stem.upper()) is not None
 
 
-def _find_local(symbol: str, interval: str) -> Path | None:
-    """Existing artifacts/cache CSV for exactly symbol+interval, else None."""
+def _find_local(
+    symbol: str, interval: str, start: str | None = None
+) -> Path | None:
+    """Find a fresh local dataset for the exact symbol, interval, and start range."""
     base = _base(symbol)
     if not base:
         return None
+    default_start, _ = _default_date_range()
+    required_start = start or default_start
     for directory in (STORE_ARTIFACTS, STORE_CACHE):
         if not directory.is_dir():
             continue
@@ -119,6 +174,7 @@ def _find_local(symbol: str, interval: str) -> Path | None:
                 path.is_file()
                 and _matches_symbol(path, base)
                 and _file_intervals(path) == {interval}
+                and _covers_requested_start(path, required_start)
             ):
                 latest = _fresh_local_date(path, interval)
                 if latest is not None:
@@ -188,7 +244,7 @@ def _load_dataset(
 ) -> tuple[Path, str]:
     """Reuse a local CSV when present, else download one from Yahoo.
 
-    Date range defaults to the latest 5 years.
+    Date range defaults to the latest 10 years.
     If start/end are provided (user specified a date), use those instead.
     When explicit dates are given, cache is bypassed to ensure accuracy.
     """
@@ -197,14 +253,29 @@ def _load_dataset(
     default_start, default_end = _default_date_range()
     effective_start = start or default_start
     effective_end = end or default_end
-    path = _find_local(symbol, interval) if effective_use_cache else None
+    path = (
+        _find_local(symbol, interval, effective_start)
+        if effective_use_cache else None
+    )
     if path is not None:
         source = "local" if STORE_ARTIFACTS in path.parents else "cache"
         return path, source
-    path = cache_path_for(symbol, interval, effective_start, effective_end)
-    if effective_use_cache and path.is_file() and _is_fresh_local(path, interval):
+    path = cache_path_for(
+        symbol,
+        interval,
+        effective_start,
+        effective_end,
+        explicit_dates=explicit_dates,
+    )
+    if (
+        effective_use_cache
+        and path.is_file()
+        and _is_fresh_local(path, interval)
+        and _covers_requested_start(path, effective_start)
+    ):
         return path, "cache"
     _download(symbol, interval, effective_start, effective_end, path)
+    _write_range_metadata(path, effective_start, effective_end)
     return path, "fetched"
 
 
@@ -226,7 +297,7 @@ def fetch_dataset(
 ) -> str:
     """Fetch/reuse one OHLCV dataset; return JSON with path + shape + preview.
 
-    Date range defaults to the latest 5 years.
+    Date range defaults to the latest 10 years.
     If the user specified a date/year, pass start/end and those dates are used.
     """
     raw = (symbol or "").strip()

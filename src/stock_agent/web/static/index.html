@@ -953,16 +953,43 @@
       // Render Returns
       const returnsSection = document.getElementById("returnsSection");
       const stocksReturnsSection = document.getElementById("stocksReturnsSection");
+      const returnFields = [
+        ["52-week", "return_52w"],
+        ["1-year", "return_1y"],
+        ["3-year", "return_3y"],
+        ["5-year", "return_5y"],
+      ];
+      const deterministicReturns = stockMetrics.map(stock => ({
+        name: displayName(stock),
+        returns: Object.fromEntries(returnFields.map(([label, field]) => {
+          const value = stock[field];
+          return [label, value == null
+            ? "—"
+            : `${value >= 0 ? "+" : ""}${Number(value).toFixed(2)}%`];
+        })),
+      }));
+      const hasDeterministicReturns = stockMetrics.length > 0 &&
+        stockMetrics.every(stock =>
+          returnFields.every(([, field]) =>
+            Object.prototype.hasOwnProperty.call(stock, field)
+          )
+      );
+      const renderedStockReturns = hasDeterministicReturns
+        ? deterministicReturns
+        : stockReturns;
 
-      if (isMultiStock && stockReturns.length > 0) {
+      if (isMultiStock && renderedStockReturns.length > 0) {
         returnsSection.hidden = true;
         stocksReturnsSection.hidden = false;
         stocksReturnsSection.innerHTML = "";
-        stockReturns.forEach(stockRet => {
+        renderedStockReturns.forEach(stockRet => {
           const card = document.createElement("div");
           card.className = "stock-card";
           card.style.padding = "12px";
-          card.innerHTML = `<div class="stock-card-name">${stockRet.name} Returns</div>`;
+          const title = document.createElement("div");
+          title.className = "stock-card-name";
+          title.textContent = `${stockRet.name} Returns`;
+          card.appendChild(title);
           const labels = {
             "52-week": "52-Week",
             "1-year": "1-Year",
@@ -975,17 +1002,23 @@
             item.style.justifyContent = "space-between";
             item.style.fontSize = "13px";
             item.style.marginBottom = "4px";
-            item.innerHTML = `
-              <span>${labels[key] || key}</span>
-              <span class="${val.startsWith("-") ? "negative" : "positive"}">${val}</span>
-            `;
+            const label = document.createElement("span");
+            label.textContent = labels[key] || key;
+            const value = document.createElement("span");
+            value.textContent = val;
+            if (val !== "—") {
+              value.className = val.startsWith("-") ? "negative" : "positive";
+            }
+            item.append(label, value);
             card.appendChild(item);
           });
           stocksReturnsSection.appendChild(card);
         });
       } else if (!isMultiStock) {
         stocksReturnsSection.hidden = true;
-        const returns = parseReturnsFromText(returnsText);
+        const returns = hasDeterministicReturns
+          ? deterministicReturns[0]?.returns || {}
+          : parseReturnsFromText(returnsText);
         if (Object.keys(returns).length > 0) {
           returnsSection.innerHTML = "";
           const labels = {
@@ -997,10 +1030,16 @@
           Object.entries(returns).forEach(([key, val]) => {
             const item = document.createElement("div");
             item.className = "return-item";
-            item.innerHTML = `
-              <span class="return-item-label">${labels[key] || key} Return</span>
-              <span class="return-item-value ${val.startsWith("-") ? "negative" : "positive"}">${val}</span>
-            `;
+            const label = document.createElement("span");
+            label.className = "return-item-label";
+            label.textContent = `${labels[key] || key} Return`;
+            const value = document.createElement("span");
+            value.className = "return-item-value";
+            value.textContent = val;
+            if (val !== "—") {
+              value.classList.add(val.startsWith("-") ? "negative" : "positive");
+            }
+            item.append(label, value);
             returnsSection.appendChild(item);
           });
           returnsSection.hidden = false;
@@ -1016,6 +1055,8 @@
           ? "Line chart comparing closing prices"
           : "Monthly candlesticks with daily SMA50 & SMA200";
         chartWrap.hidden = false;
+      } else if (data.chart_error) {
+        showError(`Analysis completed, but chart generation failed: ${data.chart_error}`);
       }
 
       // Render Chart Analysis
@@ -1050,7 +1091,9 @@
         });
         const data = await response.json().catch(() => ({}));
         if (!response.ok) {
-          throw new Error(data.detail || `Request failed (${response.status}).`);
+          throw new Error(
+            data.error?.message || data.detail || `Request failed (${response.status}).`
+          );
         }
         render(data);
       } catch (error) {

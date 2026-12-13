@@ -1,87 +1,168 @@
-"""Agent client: single-agent ReAct loop (model picks tools, controller executes).
-
-Break conditions: final text answer, max_turns, repeated identical call, tool error twice.
-"""
+"""Gemini adapter for analysis narration and optional prepared-data calculations."""
 from __future__ import annotations
 
 import json
 import os
+import re
 import time
+from collections.abc import Callable, Mapping
+from typing import TypedDict
 
+import pandas as pd
 from google import genai
 from google.genai import types
 
 from stock_agent.agent.instructions import SYSTEM_PROMPT
-from stock_agent.env.settings import logger
-from stock_agent.tools.dataset import fetch_dataset
-from stock_agent.tools.sandbox import execute_python
-from stock_agent.tools.symbols import find_symbols
+from stock_agent.env.settings import ALLOW_CODE_EXECUTION, logger
+
 
 MAX_TURNS = 8
 
-_DECLS = [
-    types.FunctionDeclaration(
-        name="find_symbols",
-        description=(
-            "Resolve a company or index name to Yahoo tickers using live search. "
-            "Use when the user names something not already listed in the ready datasets."
-        ),
-        parameters={
-            "type": "OBJECT",
-            "properties": {
-                "query": {"type": "STRING", "description": "Company/index name, e.g. 'Dixon Technologies', 'Nifty 50'"},
-                "limit": {"type": "INTEGER", "description": "Max matches to return (default 5)"},
-            },
-            "required": ["query"],
-        },
-    ),
-    types.FunctionDeclaration(
-        name="fetch_dataset",
-        description=(
-            "Fetch or reuse OHLCV data for one finalized Yahoo ticker. "
-            "Returns a CSV file path, rows, date range, columns and a small preview. "
-            "Defaults to last 5 years; if the user specifies a date/year, pass "
-            "start (YYYY-MM-DD) and/or end (YYYY-MM-DD) to override."
-        ),
-        parameters={
-            "type": "OBJECT",
-            "properties": {
-                "symbol": {"type": "STRING", "description": "Final Yahoo ticker, e.g. TATASTEEL.NS, AAPL, ^NSEI"},
-                "interval": {"type": "STRING", "description": "'1d' for years, '1m' for last ~60d"},
-                "start": {"type": "STRING", "description": "Optional start date YYYY-MM-DD (defaults to 5 years ago)"},
-                "end": {"type": "STRING", "description": "Optional end date YYYY-MM-DD (defaults to today)"},
-            },
-            "required": ["symbol"],
-        },
-    ),
-    types.FunctionDeclaration(
+
+class AgentResult(TypedDict):
+    text: str
+    turns: int
+
+
+class AgentRequestError(RuntimeError):
+    """A user-safe, transportable failure from the model provider."""
+
+    def __init__(
+        self,
+        code: str,
+        message: str,
+        *,
+        http_status: int = 502,
+        retryable: bool = False,
+    ) -> None:
+        super().__init__(message)
+        self.code = code
+        self.http_status = http_status
+        self.retryable = retryable
+
+
+def _classify_provider_error(exc: Exception) -> AgentRequestError:
+    """Map provider failures to stable API/CLI errors without leaking raw details."""
+    raw_code = getattr(exc, "code", None)
+    if raw_code is None:
+        raw_code = getattr(getattr(exc, "response", None), "status_code", None)
+    try:
+        status_code = int(raw_code)
+    except (TypeError, ValueError):
+        status_code = None
+    status = str(getattr(exc, "status", "") or "").upper()
+    message = str(getattr(exc, "message", "") or exc).lower()
+    details = f"{status} {message}"
+
+    if status_code == 429 or any(
+        marker in details
+        for marker in (
+            "RESOURCE_EXHAUSTED",
+            "RATE_LIMIT",
+            "RATE LIMIT",
+            "QUOTA EXCEEDED",
+            "TOO MANY REQUESTS",
+        )
+    ):
+        return AgentRequestError(
+            "provider_rate_limited",
+            "Gemini rate limit or quota reached, including free-tier quotas. Wait "
+            "before retrying and check your API project's usage limits and billing.",
+            http_status=429,
+            retryable=True,
+        )
+    if status_code in (503, 504) or any(
+        marker in details
+        for marker in (
+            "UNAVAILABLE",
+            "HIGH-DEMAND",
+            "HIGH DEMAND",
+            "OVERLOADED",
+            "NOT ACCEPTING REQUESTS",
+            "TEMPORARILY UNAVAILABLE",
+        )
+    ):
+        return AgentRequestError(
+            "model_unavailable",
+            "The selected Gemini model is temporarily unavailable or not accepting "
+            "requests. Retry shortly or choose another available model.",
+            http_status=503,
+            retryable=True,
+        )
+    if status_code in (401, 403):
+        return AgentRequestError(
+            "provider_authentication_failed",
+            "Gemini rejected the API credentials or access. Check the API key, "
+            "project, and model permissions.",
+            http_status=502,
+        )
+    if status_code == 404:
+        return AgentRequestError(
+            "model_not_found",
+            "The configured Gemini model was not found or is unavailable to this "
+            "project. Check GEMINI_MODEL and model access.",
+            http_status=502,
+        )
+    if status_code in (400, 422):
+        return AgentRequestError(
+            "model_rejected_request",
+            "Gemini rejected this request. Rephrase it or check that the configured "
+            "model supports the requested features.",
+            http_status=422,
+        )
+    return AgentRequestError(
+        "provider_error",
+        "Gemini could not complete the request. Check provider status and retry.",
+        http_status=502,
+        retryable=True,
+    )
+
+
+def _response_content(response):
+    candidates = getattr(response, "candidates", None) or []
+    if not candidates or getattr(candidates[0], "content", None) is None:
+        feedback = getattr(response, "prompt_feedback", None)
+        reason = str(getattr(feedback, "block_reason", "") or "").strip()
+        suffix = f" ({reason})" if reason else ""
+        raise AgentRequestError(
+            "model_rejected_request",
+            "Gemini did not return a response for this request. It may have been "
+            f"blocked or unsupported{suffix}; rephrase the prompt and retry.",
+            http_status=422,
+        )
+    content = candidates[0].content
+    if getattr(content, "parts", None) is None:
+        raise AgentRequestError(
+            "empty_model_response",
+            "Gemini returned an empty response. Please retry the request.",
+            http_status=502,
+            retryable=True,
+        )
+    return content
+
+
+_DECLS = []
+if ALLOW_CODE_EXECUTION:
+    _DECLS.append(types.FunctionDeclaration(
         name="execute_python",
         description=(
-            "Run analysis code with `data` already loaded as a pandas DataFrame. "
-            "Use `df = data.copy()` directly; do NOT call pd.read_csv(data). "
-            "print() results; chart only if asked."
+            "Run optional local analysis code with `data` already loaded as a pandas "
+            "DataFrame for one of the prepared symbols. Use df = data.copy(); do not "
+            "fetch or read another dataset."
         ),
         parameters={
             "type": "OBJECT",
             "properties": {
-                "code": {"type": "STRING", "description": "Python code using `data` (DataFrame), pd, Path"},
-                "symbol": {"type": "STRING", "description": "Yahoo ticker, e.g. TATASTEEL.NS, RELIANCE.NS, ^NSEI"},
-                "out_path": {"type": "STRING", "description": "Chart path, default chart_v1.png"},
+                "code": {"type": "STRING", "description": "Python code using `data`, pd, and Path"},
+                "symbol": {"type": "STRING", "description": "One exact prepared ticker, e.g. RELIANCE.NS"},
             },
             "required": ["code"],
         },
-    ),
-]
-_TOOL = types.Tool(function_declarations=_DECLS)
-_DISPATCH = {
-    "find_symbols": find_symbols,
-    "fetch_dataset": fetch_dataset,
-    "execute_python": execute_python,
-}
+    ))
 
 
 def _build_config() -> types.GenerateContentConfig:
-    """Build GenerateContentConfig that survives thought_signature validation.
+    """Build a config that preserves thought signatures for optional tool calls.
 
     Gemini 3 / 3.5 thinking models return an opaque `thought_signature` on the
     Part holding a functionCall and reject the next turn with 400 if it is not
@@ -92,11 +173,15 @@ def _build_config() -> types.GenerateContentConfig:
     model Content object verbatim so signatures round-trip, (3) run the loop
     with manual function calling (automatic_function_calling disabled).
     """
-    kwargs: dict = {"system_instruction": SYSTEM_PROMPT, "tools": [_TOOL]}
-    try:
-        kwargs["automatic_function_calling"] = types.AutomaticFunctionCallingConfig(disable=True)
-    except Exception:  # very old SDK without AFC config — manual loop already
-        pass
+    kwargs: dict = {"system_instruction": SYSTEM_PROMPT}
+    if _DECLS:
+        kwargs["tools"] = [types.Tool(function_declarations=_DECLS)]
+        try:
+            kwargs["automatic_function_calling"] = (
+                types.AutomaticFunctionCallingConfig(disable=True)
+            )
+        except Exception:  # very old SDK without AFC config — manual loop already
+            pass
     return types.GenerateContentConfig(**kwargs)
 
 
@@ -115,37 +200,75 @@ def _function_calls(parts) -> list:
     return [p.function_call for p in parts if getattr(p, "function_call", None)]
 
 
+def _prepared_dataset(
+    requested_symbol: str, datasets: Mapping[str, pd.DataFrame]
+) -> tuple[str, pd.DataFrame]:
+    if not datasets:
+        raise RuntimeError("No prepared dataset is available for local analysis.")
+
+    def normalized(value: str) -> str:
+        without_exchange = re.sub(r"\.(NS|BO)$", "", value.upper())
+        return re.sub(r"[^A-Z0-9]", "", without_exchange)
+
+    requested = normalized(requested_symbol)
+    for symbol, data in datasets.items():
+        if normalized(symbol) == requested:
+            return symbol, data
+    if len(datasets) == 1:
+        return next(iter(datasets.items()))
+    raise ValueError(
+        f"{requested_symbol!r} does not match a prepared comparison symbol."
+    )
+
+
+def _build_dispatch(
+    datasets: Mapping[str, pd.DataFrame]
+) -> dict[str, Callable[..., str]]:
+    if not ALLOW_CODE_EXECUTION:
+        return {}
+    from stock_agent.tools.sandbox import execute_python
+
+    def execute_prepared(code: str, symbol: str = "") -> str:
+        _, data = _prepared_dataset(symbol, datasets)
+        return execute_python(code, data=data)
+
+    return {"execute_python": execute_prepared}
+
+
 def run_agent_loop(
     instruction: str,
     model: str,
-    out_path: str,
     data_summary: str,
     max_turns: int | None = None,
-) -> dict:
-    """Run think→tool→observe turns; return {text, chart, turns}."""
+    datasets: Mapping[str, pd.DataFrame] | None = None,
+) -> AgentResult:
+    """Narrate prepared facts, optionally running bounded local analysis tools."""
     from stock_agent.agent.instructions import build_task_message
 
     limit = max(1, int(max_turns or MAX_TURNS))
     client = _new_client()
     config = _build_config()
-    task = build_task_message(instruction, out_path, data_summary)
+    task = build_task_message(instruction, data_summary)
+    dispatch = _build_dispatch(datasets or {})
     contents: list = [types.Content(role="user", parts=[types.Part.from_text(text=task)])]
 
     t0 = time.perf_counter()
     seen_calls: set[str] = set()
     err_streak = 0
     turns = 0
-    final_text, chart = "", None
+    final_text = ""
 
     while turns < limit:
         turns += 1
         try:
             resp = client.models.generate_content(model=model, contents=contents, config=config)
         except Exception as exc:
-            logger.error("Gemini request failed: %s", exc)
-            raise RuntimeError(f"Gemini API call failed for model {model!r}: {exc}") from exc
+            error = _classify_provider_error(exc)
+            logger.error("Gemini request failed (%s): %s", error.code, exc)
+            raise error from exc
 
-        parts = resp.candidates[0].content.parts
+        content = _response_content(resp)
+        parts = content.parts
         calls = _function_calls(parts)
         text = _parts_text(parts)
         if text:
@@ -159,7 +282,7 @@ def run_agent_loop(
         # Rebuilding Content(role="model", parts=list(parts)) also works on new SDKs,
         # but appending the original object is the documented safe pattern for
         # Gemini 3 / 3.5 function-calling turns.
-        contents.append(resp.candidates[0].content)
+        contents.append(content)
         resp_parts = []
         for call in calls:
             name, args = call.name, dict(call.args or {})
@@ -171,7 +294,7 @@ def run_agent_loop(
             seen_calls.add(key)
             logger.info("Tool call: %s(%s)", name, {k: str(v)[:80] for k, v in args.items()})
             try:
-                out = _DISPATCH[name](**args)
+                out = dispatch[name](**args)
                 err_streak = 0
             except Exception as exc:
                 err_streak += 1
@@ -181,8 +304,6 @@ def run_agent_loop(
                 payload = json.loads(out) if isinstance(out, str) and out.startswith(("#", "{")) else {"result": out}
             except Exception:
                 payload = {"result": out if isinstance(out, str) else str(out)}
-            if isinstance(payload, dict) and payload.get("chart"):
-                chart = payload["chart"]
             resp_parts.append(types.Part.from_function_response(name=name, response=payload))
         contents.append(types.Content(role="user", parts=resp_parts))
 
@@ -208,9 +329,13 @@ def run_agent_loop(
             resp = client.models.generate_content(
                 model=model, contents=contents, config=final_cfg
             )
-            final_text = _parts_text(resp.candidates[0].content.parts).strip()
+            final_text = _parts_text(_response_content(resp).parts).strip()
+        except AgentRequestError:
+            raise
         except Exception as exc:
-            logger.warning("Final-answer call failed: %s", exc)
+            error = _classify_provider_error(exc)
+            logger.error("Final-answer call failed (%s): %s", error.code, exc)
+            raise error from exc
 
     if not final_text:
         final_text = (
@@ -219,4 +344,4 @@ def run_agent_loop(
         )
 
     logger.info("Agent loop finished: %d turns in %.1fs.", turns, time.perf_counter() - t0)
-    return {"text": final_text, "chart": chart, "turns": turns}
+    return {"text": final_text, "turns": turns}

@@ -1,16 +1,21 @@
-"""Agent controller: generic stock-market CLI (prompt first, ensure data second)."""
+"""Shared stock-analysis workflow for the CLI and web API."""
 from __future__ import annotations
 
 import argparse
 import json
 import os
+import re
 import sys
 import time
+from dataclasses import dataclass
+from datetime import date, timedelta
 from pathlib import Path
+from typing import TypedDict
 
 import pandas as pd
 
 from stock_agent.agent.client import run_agent_loop
+from stock_agent.charts import generate_candlestick_chart, generate_comparison_chart
 from stock_agent.data.loaders import describe_data, load_data
 from stock_agent.data.metrics import StockMetrics, calculate_stock_metrics
 from stock_agent.data.symbols import (
@@ -31,6 +36,116 @@ from stock_agent.tools.dataset import fetch_dataset
 _EXIT_WORDS = {"exit", "quit", "q", ":q", "bye"}
 
 
+class AnalysisInputError(ValueError):
+    """A user request cannot be run as written."""
+
+
+class AnalysisDataError(RuntimeError):
+    """One or more datasets needed for the requested analysis are unavailable."""
+
+
+@dataclass(frozen=True)
+class PreparedStock:
+    """One resolved stock and its single authoritative loaded dataset."""
+
+    metrics: StockMetrics
+    data: pd.DataFrame
+    source: str
+    dataset_file: Path
+
+
+@dataclass(frozen=True)
+class PreparedAnalysis:
+    """Resolved stocks and the shared summary consumed by the agent and charts."""
+
+    stocks: tuple[PreparedStock, ...]
+    summary: str
+
+
+class AnalysisResult(TypedDict):
+    text: str
+    chart: str | None
+    chart_type: str | None
+    chart_error: str | None
+    turns: int
+    symbols: list[str]
+    stock_metrics: list[StockMetrics]
+    summary: str
+    elapsed_s: float
+
+
+_DATE_TOKEN = r"(?:19|20)\d{2}(?:-\d{2}-\d{2})?"
+
+
+def _range_start(token: str) -> date:
+    return date(int(token[:4]), 1, 1) if len(token) == 4 else date.fromisoformat(token)
+
+
+def _range_end_exclusive(token: str) -> date:
+    return (
+        date(int(token) + 1, 1, 1)
+        if len(token) == 4
+        else date.fromisoformat(token) + timedelta(days=1)
+    )
+
+
+def _explicit_date_range(
+    start_token: str, end_token: str | None = None
+) -> tuple[str, str | None]:
+    try:
+        start = _range_start(start_token)
+        end = _range_end_exclusive(end_token) if end_token else None
+    except ValueError as exc:
+        raise AnalysisInputError(
+            "The requested date range contains an invalid date or year."
+        ) from exc
+    if end is not None and end <= start:
+        raise AnalysisInputError("The requested date range ends before it starts.")
+    return start.isoformat(), end.isoformat() if end else None
+
+
+def _requested_date_range(
+    instruction: str, *, today: date | None = None
+) -> tuple[str | None, str | None]:
+    """Extract explicit years/dates or a relative period; otherwise use defaults."""
+    text = instruction.lower()
+    range_match = re.search(
+        rf"\b(?:between|from|since|starting(?:\s+from)?)\s+({_DATE_TOKEN})"
+        rf"\s+(?:to|and|through|until)\s+({_DATE_TOKEN})\b",
+        text,
+    )
+    if range_match:
+        return _explicit_date_range(*range_match.groups())
+
+    single_match = re.search(rf"\b(?:since|from|starting(?:\s+from)?)\s+({_DATE_TOKEN})\b", text)
+    if single_match:
+        return _explicit_date_range(single_match.group(1))
+
+    single_year = re.search(r"\b(?:in|during)\s+((?:19|20)\d{2})\b", text)
+    if single_year:
+        return _explicit_date_range(single_year.group(1), single_year.group(1))
+
+    relative = re.search(
+        r"\b(?:last|past)\s+(\d{1,2})\s+(years?|months?|weeks?|days?)\b",
+        text,
+    )
+    if not relative:
+        return None, None
+
+    amount = int(relative.group(1))
+    unit = relative.group(2).rstrip("s")
+    current = pd.Timestamp(today or date.today())
+    if unit == "year":
+        start = current - pd.DateOffset(years=amount)
+    elif unit == "month":
+        start = current - pd.DateOffset(months=amount)
+    elif unit == "week":
+        start = current - pd.Timedelta(weeks=amount)
+    else:
+        start = current - pd.Timedelta(days=amount)
+    return start.date().isoformat(), None
+
+
 def _metrics_summary(metrics: StockMetrics) -> str:
     change = (
         f"{metrics['daily_change_pct']:+.2f}%"
@@ -38,10 +153,21 @@ def _metrics_summary(metrics: StockMetrics) -> str:
     )
     sma_50 = f"₹{metrics['sma_50']:,.2f}" if metrics["sma_50"] is not None else "unavailable"
     sma_200 = f"₹{metrics['sma_200']:,.2f}" if metrics["sma_200"] is not None else "unavailable"
+    historical_returns = ", ".join(
+        f"{label}: {metrics[key]:+.2f}%"
+        if metrics[key] is not None else f"{label}: unavailable"
+        for label, key in (
+            ("52-week return", "return_52w"),
+            ("1-year return", "return_1y"),
+            ("3-year return", "return_3y"),
+            ("5-year return", "return_5y"),
+        )
+    )
     return (
         f"Latest daily Close as of {metrics['as_of'] or 'unknown date'}: "
         f"₹{metrics['close']:,.2f}; previous-session change: {change}; "
-        f"50-session SMA: {sma_50}; 200-session SMA: {sma_200}."
+        f"50-session SMA: {sma_50}; 200-session SMA: {sma_200}; "
+        f"historical returns (AdjClose when available): {historical_returns}."
     )
 
 
@@ -57,242 +183,117 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     p.add_argument("--out", default=DEFAULT_OUT_PATH)
     p.add_argument("--csv", default=None,
         help="Optional override CSV for the primary symbol (applies to every query).")
-    p.add_argument("--max-turns", type=int, default=8, help="Max ReAct turns")
+    p.add_argument(
+        "--max-turns",
+        type=int,
+        default=8,
+        help="Max turns when optional local analysis tools are enabled",
+    )
     p.add_argument("--log-level", default=os.getenv("LOG_LEVEL", "INFO"),
         choices=["DEBUG", "INFO", "WARNING", "ERROR"])
     p.add_argument("-v", "--verbose", action="store_true", help="Show debug logs")
     return p.parse_args(argv)
 
 
-def _dataset_details(symbol: str) -> tuple[str, StockMetrics]:
-    """Fetch/reuse one dataset and return its prompt summary and calculated metrics."""
-    meta = json.loads(fetch_dataset(symbol=symbol, interval="1d"))
-    if not meta.get("ok"):
-        raise RuntimeError(meta.get("error") or "dataset fetch failed")
-    data = load_data(meta["file"])
-    actual_symbol = meta.get("symbol") or symbol
+def _prepare_stock(
+    symbol: str,
+    csv_override: Path | None = None,
+    *,
+    start: str | None = None,
+    end: str | None = None,
+) -> PreparedStock:
+    """Resolve, load, and calculate one stock exactly once."""
+    if csv_override is not None:
+        if not csv_override.is_file():
+            raise FileNotFoundError(f"CSV not found: {csv_override.resolve()}")
+        data = load_data(csv_override)
+        if start or end:
+            date_column = "Date" if "Date" in data.columns else "Datetime"
+            if date_column not in data.columns:
+                raise ValueError(
+                    "The CSV must include a Date or Datetime column to apply "
+                    "the requested date range."
+                )
+            dates = pd.to_datetime(data[date_column], errors="coerce")
+            mask = pd.Series(True, index=data.index)
+            if start:
+                mask &= dates >= pd.Timestamp(start)
+            if end:
+                mask &= dates < pd.Timestamp(end)
+            data = data.loc[mask].copy()
+            if data.empty:
+                raise ValueError("The CSV has no rows in the requested date range.")
+        actual_symbol = symbol
+        source = "--csv"
+        dataset_file = csv_override
+    else:
+        meta = json.loads(fetch_dataset(
+            symbol=symbol, interval="1d", start=start, end=end
+        ))
+        if not meta.get("ok"):
+            raise RuntimeError(meta.get("error") or "dataset fetch failed")
+        dataset_file = Path(meta["file"])
+        data = load_data(dataset_file)
+        actual_symbol = meta.get("symbol") or symbol
+        source = {
+            "cache": "Yahoo Finance cache",
+            "fetched": "Yahoo Finance",
+            "local": "local dataset",
+        }.get(str(meta.get("source")), "market data")
+
     metrics = calculate_stock_metrics(data, actual_symbol)
     metrics["company_name"] = company_name_for_symbol(actual_symbol) or actual_symbol
-    return (
-        f"{describe_data(data, symbol=symbol)} "
-        f"[source: {meta.get('source')} {Path(meta['file']).name}] "
-        f"{_metrics_summary(metrics)}",
-        metrics,
-    )
+    return PreparedStock(metrics, data, source, dataset_file)
 
 
-def _ensure_datasets(
+def _prepare_analysis(
     instruction: str, csv_override: str | None
-) -> tuple[str, list[str], list[StockMetrics]]:
-    """Resolve symbols, then fetch each dataset; return summary, symbols, and metrics.
+) -> PreparedAnalysis:
+    """Resolve and prepare all datasets once for metrics, model context, and charts."""
+    symbols = resolve_symbols(instruction)
+    if not symbols:
+        if not csv_override:
+            raise AnalysisInputError(
+                "I could not identify a stock or index in your request. "
+                "Please include a company name or ticker, such as RELIANCE.NS."
+            )
+        symbols = [DEFAULT_SYMBOL]
 
-    Flow: dynamic symbol resolution -> curated/default fallback -> fetch_dataset
-    tool per symbol (local artifacts/cache reused, Yahoo fetch when missing).
-    """
-    symbols = resolve_symbols(instruction) or [DEFAULT_SYMBOL]
-    # --csv override covers the first symbol explicitly
-    if csv_override:
-        cp = Path(csv_override)
-        if not cp.is_file():
-            raise FileNotFoundError(f"CSV not found: {cp.resolve()}")
-        data = load_data(cp)
-        first_metrics = calculate_stock_metrics(data, symbols[0])
-        first_metrics["company_name"] = (
-            company_name_for_symbol(symbols[0]) or symbols[0]
-        )
-        first_summary = (
-            f"{describe_data(data, symbol=symbols[0])} [source: --csv {cp.name}] "
-            f"{_metrics_summary(first_metrics)}"
-        )
-        summaries = [first_summary]
-        metrics = [first_metrics]
-        ok_symbols = [symbols[0]]
-        if len(symbols) > 1:
-            for sym in symbols[1:]:
-                try:
-                    summary, stock_metrics = _dataset_details(sym)
-                    summaries.append(summary)
-                    metrics.append(stock_metrics)
-                    ok_symbols.append(stock_metrics["symbol"])
-                except Exception as exc:
-                    logger.warning("Could not ready data for %s: %s", sym, exc)
-                    summaries.append(f"{sym}: unavailable ({exc})")
-        return " | ".join(summaries), ok_symbols, metrics
+    csv_path = Path(csv_override) if csv_override else None
+    if csv_path is not None and not csv_path.is_file():
+        raise FileNotFoundError(f"CSV not found: {csv_path.resolve()}")
 
-    parts: list[str] = []
-    ok_symbols: list[str] = []
-    stock_metrics: list[StockMetrics] = []
-    for sym in symbols:
+    prepared: list[PreparedStock] = []
+    failed_symbols: list[str] = []
+    start, end = _requested_date_range(instruction)
+    for index, symbol in enumerate(symbols):
         try:
-            summary, metrics = _dataset_details(sym)
-            parts.append(summary)
-            stock_metrics.append(metrics)
-            ok_symbols.append(metrics["symbol"])
-        except Exception as exc:
-            logger.warning("Could not ready data for %s: %s", sym, exc)
-            parts.append(f"{sym}: unavailable ({exc})")
-    if not ok_symbols:
-        raise RuntimeError(f"No data available for {', '.join(symbols)}. Check symbol / network.")
-    return " | ".join(parts), ok_symbols, stock_metrics
-
-
-def run_agent(
-    instruction: str,
-    *,
-    summary: str,
-    model: str = DEFAULT_MODEL,
-    out_path: str = DEFAULT_OUT_PATH,
-    max_turns: int | None = None,
-) -> dict:
-    """Run the LLM/tool loop for one already-resolved dataset summary."""
-    out = Path(out_path)
-    if not out.is_absolute():
-        out = BASE_DIR / out
-    out.parent.mkdir(parents=True, exist_ok=True)
-    return run_agent_loop(instruction, model, str(out), summary, max_turns=max_turns)
-
-
-def _chart_dataset(symbol: str) -> pd.DataFrame:
-    meta = json.loads(fetch_dataset(symbol=symbol, interval="1d", use_cache=True))
-    if not meta.get("ok"):
-        raise RuntimeError(meta.get("error") or f"Could not load chart data for {symbol}")
-    return load_data(meta["file"])
-
-
-def _monthly_candles(frame: pd.DataFrame) -> pd.DataFrame:
-    month_end = pd.offsets.MonthEnd()
-    aggregations = {
-        "Open": "first",
-        "High": "max",
-        "Low": "min",
-        "Close": "last",
-    }
-    if "Volume" in frame.columns:
-        aggregations["Volume"] = "sum"
-
-    monthly = frame.resample(month_end).agg(aggregations)
-    for window in (50, 200):
-        daily_sma = frame["Close"].rolling(window, min_periods=window).mean()
-        monthly[f"SMA{window}"] = daily_sma.resample(month_end).last()
-    return monthly.dropna(subset=["Open", "High", "Low", "Close"])
-
-
-def _generate_candlestick_chart(
-    symbol: str, company_name: str, out_path: Path
-) -> None:
-    data = _chart_dataset(symbol)
-    date_column = "Date" if "Date" in data.columns else "Datetime"
-    required = {date_column, "Open", "High", "Low", "Close"}
-    missing = required.difference(data.columns)
-    if missing:
-        raise ValueError(
-            f"{symbol} chart data is missing columns: {', '.join(sorted(missing))}"
-        )
-
-    frame = data.copy()
-    frame[date_column] = pd.to_datetime(frame[date_column], errors="coerce")
-    frame = (
-        frame.dropna(subset=[date_column])
-        .sort_values(date_column)
-        .set_index(date_column)
-    )
-    columns = ["Open", "High", "Low", "Close"]
-    if "Volume" in frame.columns:
-        columns.append("Volume")
-    frame = frame[columns].apply(pd.to_numeric, errors="coerce").dropna(
-        subset=["Open", "High", "Low", "Close"]
-    )
-    if frame.empty:
-        raise ValueError(f"{symbol} chart data has no valid OHLC rows")
-    if "Volume" in frame.columns:
-        frame["Volume"] = frame["Volume"].fillna(0)
-    frame = _monthly_candles(frame)
-    if frame.empty:
-        raise ValueError(f"{symbol} chart data has no valid monthly OHLC rows")
-
-    import mplfinance as mpf
-
-    addplots = [
-        mpf.make_addplot(
-            frame[f"SMA{window}"],
-            color=color,
-            width=1.5,
-            label=f"SMA {window} (daily)",
-        )
-        for window, color in ((50, "#2563eb"), (200, "#f97316"))
-        if frame[f"SMA{window}"].notna().any()
-    ]
-    plot_columns = ["Open", "High", "Low", "Close"]
-    if "Volume" in frame.columns:
-        plot_columns.append("Volume")
-    mpf.plot(
-        frame[plot_columns],
-        type="candle",
-        addplot=addplots or None,
-        style="yahoo",
-        volume="Volume" in frame.columns,
-        title=f"{company_name} Candlestick Chart",
-        savefig=dict(fname=str(out_path), dpi=300, bbox_inches="tight"),
-        warn_too_much_data=len(frame) + 1,
-        figratio=(22, 10),
-        figscale=1.2,
-        update_width_config=dict(candle_width=1.0, volume_width=0.75),
-    )
-
-
-def _generate_comparison_chart(
-    symbols: list[str], stock_metrics: list[StockMetrics], out_path: Path
-) -> None:
-    import matplotlib
-
-    matplotlib.use("Agg")
-    import matplotlib.pyplot as plt
-
-    try:
-        plt.figure(figsize=(12, 6))
-        plotted = 0
-        for stock in stock_metrics:
-            data = _chart_dataset(stock["symbol"])
-            date_column = "Date" if "Date" in data.columns else "Datetime"
-            close_column = "AdjClose" if "AdjClose" in data.columns else "Close"
-            if date_column not in data.columns or close_column not in data.columns:
-                logger.warning(
-                    "Skipping comparison line for %s: missing date or close data",
-                    stock["symbol"],
+            prepared.append(
+                _prepare_stock(
+                    symbol,
+                    csv_path if index == 0 else None,
+                    start=start,
+                    end=end,
                 )
-                continue
-            data[date_column] = pd.to_datetime(data[date_column], errors="coerce")
-            data[close_column] = pd.to_numeric(data[close_column], errors="coerce")
-            data = data.dropna(subset=[date_column, close_column]).sort_values(date_column)
-            if data.empty:
-                logger.warning("Skipping comparison line for %s: no valid prices", stock["symbol"])
-                continue
-            plt.plot(
-                data[date_column],
-                data[close_column],
-                label=stock["company_name"],
-                linewidth=2,
             )
-            plotted += 1
-
-        if not plotted:
-            raise ValueError(
-                f"No valid price data available for comparison: {', '.join(symbols)}"
-            )
-
-        plt.title(
-            "Close Price Comparison: "
-            + " vs ".join(stock["company_name"] for stock in stock_metrics),
-            fontsize=14,
+        except Exception as exc:
+            if index == 0 and csv_path is not None:
+                raise
+            logger.warning("Could not prepare data for %s: %s", symbol, exc)
+            failed_symbols.append(symbol)
+    if failed_symbols:
+        raise AnalysisDataError(
+            "Could not load data for requested symbol(s): "
+            f"{', '.join(failed_symbols)}. Check the ticker or data-provider status."
         )
-        plt.xlabel("Date")
-        plt.ylabel("Price (₹)")
-        plt.legend()
-        plt.grid(True, alpha=0.3)
-        plt.tight_layout()
-        plt.savefig(str(out_path), dpi=300, bbox_inches="tight")
-    finally:
-        plt.close()
+    stocks = tuple(prepared)
+    summary = " | ".join(
+        f"{describe_data(stock.data, symbol=stock.metrics['symbol'])} "
+        f"[source: {stock.source} {stock.dataset_file.name}] "
+        f"{_metrics_summary(stock.metrics)}"
+        for stock in stocks
+    )
+    return PreparedAnalysis(stocks=stocks, summary=summary)
 
 
 def run_query(
@@ -302,7 +303,7 @@ def run_query(
     out_path: str = DEFAULT_OUT_PATH,
     csv_override: str | None = None,
     max_turns: int | None = None,
-) -> dict:
+) -> AnalysisResult:
     """Run one analysis query end-to-end without printing.
 
     Used by the web API (and available to scripts). Returns text, chart path and
@@ -310,34 +311,46 @@ def run_query(
     """
     t_start = time.perf_counter()
     logger.info("Request: %s", instruction)
-    summary, symbols, stock_metrics = _ensure_datasets(instruction, csv_override)
-    result = run_agent(
-        instruction,
-        summary=summary,
+    analysis = _prepare_analysis(instruction, csv_override)
+    symbols = [stock.metrics["symbol"] for stock in analysis.stocks]
+    stock_metrics = [stock.metrics for stock in analysis.stocks]
+    out = Path(out_path)
+    if not out.is_absolute():
+        out = BASE_DIR / out
+    result = run_agent_loop(
+        instruction=instruction,
         model=model,
-        out_path=out_path,
+        data_summary=analysis.summary,
         max_turns=max_turns,
+        datasets={stock.metrics["symbol"]: stock.data for stock in analysis.stocks},
     )
     elapsed = round(time.perf_counter() - t_start, 1)
     logger.info("Done in %.1f seconds (%d turns).", elapsed, result["turns"])
 
     chart_path = None
     chart_type = None
+    chart_error = None
     if symbols:
         try:
-            out = Path(out_path)
-            if not out.is_absolute():
-                out = BASE_DIR / out
             out.parent.mkdir(parents=True, exist_ok=True)
-
             if len(symbols) == 1:
-                _generate_candlestick_chart(
-                    symbols[0], stock_metrics[0]["company_name"], out
+                stock = analysis.stocks[0]
+                generate_candlestick_chart(
+                    stock.data,
+                    symbols[0],
+                    stock.metrics["company_name"],
+                    out,
                 )
                 chart_type = "candlestick"
                 logger.info("Generated candlestick chart for %s: %s", symbols[0], out)
             else:
-                _generate_comparison_chart(symbols, stock_metrics, out)
+                generate_comparison_chart(
+                    [
+                        (stock.metrics["symbol"], stock.metrics["company_name"], stock.data)
+                        for stock in analysis.stocks
+                    ],
+                    out,
+                )
                 chart_type = "line"
                 logger.info(
                     "Generated comparison line chart for %s: %s",
@@ -347,49 +360,45 @@ def run_query(
             if not out.is_file():
                 raise RuntimeError("The chart renderer did not create an output file")
             chart_path = str(out.resolve())
-        except Exception as exc:
-            logger.exception("Automatic chart generation failed: %s", exc)
+        except Exception:
+            logger.exception("Automatic chart generation failed")
+            chart_error = "Chart generation failed. Check the server logs and retry."
 
     return {
         "text": result.get("text") or "",
         "chart": chart_path,
         "chart_type": chart_type,
+        "chart_error": chart_error,
         "turns": result.get("turns", 0),
         "symbols": symbols,
         "stock_metrics": stock_metrics,
-        "summary": summary,
+        "summary": analysis.summary,
         "elapsed_s": elapsed,
     }
 
 
 def _run_query(instruction: str, args: argparse.Namespace) -> int:
     """Handle exactly one CLI query: resolve data, run the agent, print the answer."""
-    logger.info("Request: %s", instruction)
-
     try:
-        summary, symbols, _ = _ensure_datasets(instruction, args.csv)
-    except Exception as exc:
-        print(f"ERROR: {exc}", file=sys.stderr)
-        return 1
-
-    print(f"\nData ready for {', '.join(symbols)}: {summary}")
-
-    try:
-        result = run_agent(
+        result = run_query(
             instruction,
-            summary=summary,
             model=args.model,
             out_path=args.out,
+            csv_override=args.csv,
             max_turns=args.max_turns,
         )
     except Exception as exc:
+        logger.exception("Analysis failed")
         print(f"ERROR: {exc}", file=sys.stderr)
         return 1
 
+    print(f"\nData ready for {', '.join(result['symbols'])}: {result['summary']}")
     print("\n--- Final answer ---\n")
-    print(result["text"] or "(no text — see tools/chart)")
+    print(result["text"] or "(no text was produced)")
     if result["chart"]:
         print(f"\nChart saved to: {result['chart']}")
+    elif result.get("chart_error"):
+        print(f"\nChart generation failed: {result['chart_error']}", file=sys.stderr)
     return 0
 
 
