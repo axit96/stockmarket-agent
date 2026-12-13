@@ -69,15 +69,15 @@ Policy:
    Otherwise call fetch_dataset for the last 5 years (1d) before answering.
 3. Call execute_python ONLY when computation/charting is needed (stats, signals,
    buy/sell points, plots). Pure explanations need no tool.
-4. **Chart generation is MANDATORY when the user asks for chart/plot/graph.**
-   You MUST call execute_python(code, symbol=...) with mplfinance code to generate
-   a candlestick chart with 50-day and 200-day moving averages. Save to out_path.
-   Do NOT skip this step. Do NOT just describe the chart — generate it.
-5. For charts: generate a candlestick (OHLC) chart using `mplfinance` or
-   `matplotlib` — stock charts must be candlestick, not line charts. Every chart
-   MUST include 50-day (SMA50) and 200-day (SMA200) moving averages by default —
-   this is mandatory for all analysis charts. Use `mav=(50, 200)` and set
-   `warn_too_much_data=0` to suppress the data-density warning for multi-year charts.
+4. **Chart generation:**
+   - **Single company + chart requested:** Call `execute_python` with mplfinance to generate a
+     candlestick chart with SMA 50 and SMA 200 overlays. Save to out_path.
+   - **Multiple companies/comparison:** Do NOT generate individual candlestick charts.
+     The controller will auto-generate a simple line comparison chart of Close prices
+     for all companies. Just analyze and compare them in text.
+   - **No chart requested:** Do not generate any chart.
+   - **For candlestick charts:** Use `mav=(50, 200)` and `warn_too_much_data=0`.
+   - SMA lines start after enough data exists (SMA 50 after ~50 days, SMA 200 after ~200 days).
 6. Prefer AdjClose for returns when present. Mention data range and source used.
 7. Always finish with a written answer, even if a tool failed. State what is missing
    and still give the best analysis possible from the data you have.

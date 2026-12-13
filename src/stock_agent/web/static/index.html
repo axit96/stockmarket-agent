@@ -381,11 +381,6 @@
         </div>
       </form>
 
-      <div id="status" class="status" hidden aria-live="polite">
-        <span class="spinner" aria-hidden="true"></span>
-        <span id="statusText">Analyzing…</span>
-      </div>
-
       <div id="error" class="error" hidden role="alert"></div>
     </section>
 
@@ -451,8 +446,6 @@
     const form = document.getElementById("form");
     const question = document.getElementById("question");
     const runBtn = document.getElementById("run");
-    const statusBox = document.getElementById("status");
-    const statusText = document.getElementById("statusText");
     const errorBox = document.getElementById("error");
     const resultBox = document.getElementById("result");
     const metaBox = document.getElementById("meta");
@@ -460,8 +453,6 @@
     const chartImg = document.getElementById("chartImg");
     const chartCaption = document.getElementById("chartCaption");
     const newQueryBtn = document.getElementById("newQuery");
-
-    let ticker = null;
 
     document.querySelectorAll("[data-q]").forEach((btn) => {
       btn.addEventListener("click", () => {
@@ -494,20 +485,6 @@
       document.getElementById("chartCard").hidden = true;
       document.getElementById("chartAnalysisSection").hidden = true;
       chartImg.removeAttribute("src");
-    }
-
-    function setLoading(loading) {
-      if (ticker) { clearInterval(ticker); ticker = null; }
-      runBtn.disabled = loading;
-      runBtn.textContent = loading ? "Analyzing…" : "Analyze";
-      statusBox.hidden = !loading;
-      if (!loading) return;
-      const started = Date.now();
-      statusText.textContent = "Analyzing… 0s";
-      ticker = setInterval(() => {
-        const secs = Math.floor((Date.now() - started) / 1000);
-        statusText.textContent = `Analyzing… ${secs}s`;
-      }, 1000);
     }
 
     function showError(message) {
@@ -745,7 +722,8 @@
       errorBox.hidden = true;
       errorBox.textContent = "";
 
-      setLoading(true);
+      runBtn.disabled = true;
+      runBtn.textContent = "Analyzing…";
       try {
         const response = await fetch("/api/analyze", {
           method: "POST",
@@ -760,7 +738,8 @@
       } catch (error) {
         showError(error.message || "Something went wrong. Please retry.");
       } finally {
-        setLoading(false);
+        runBtn.disabled = false;
+        runBtn.textContent = "Analyze";
       }
     });
   </script>

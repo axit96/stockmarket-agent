@@ -8,6 +8,8 @@ import sys
 import time
 from pathlib import Path
 
+import pandas as pd
+
 from stock_agent.agent.client import run_agent_loop
 from stock_agent.data.loaders import describe_data, load_data
 from stock_agent.data.symbols import DEFAULT_SYMBOL, resolve_symbols
@@ -146,37 +148,79 @@ def run_query(
         word in instruction.lower()
         for word in ["chart", "plot", "graph", "candlestick"]
     )
-    if wants_chart and not chart_path and symbols:
+    if wants_chart and symbols:
         primary_symbol = symbols[0]
         try:
             out = Path(out_path)
             if not out.is_absolute():
                 out = BASE_DIR / out
             out.parent.mkdir(parents=True, exist_ok=True)
-            chart_result = execute_python(
-                code=(
-                    "import mplfinance as mpf\n"
-                    "df = data.copy()\n"
-                    "df['Date'] = pd.to_datetime(df['Date'])\n"
-                    "df.set_index('Date', inplace=True)\n"
-                    "df = df[['Open', 'High', 'Low', 'Close', 'Volume']]\n"
-                    "df.columns = [c.title() for c in df.columns]\n"
-                    "mpf.plot(df, type='candle', mav=(50, 200), "
-                    "title='{} Candlestick Chart', "
-                    "savefig=dict(fname='{}', dpi=300, bbox_inches='tight'), "
-                    "warn_too_much_data=0, figratio=(16, 9))\n"
-                ).format(primary_symbol, str(out)),
-                symbol=primary_symbol,
-                out_path=str(out),
-            )
-            chart_meta = json.loads(chart_result)
-            if chart_meta.get("ok") and chart_meta.get("chart"):
-                chart_path = chart_meta["chart"]
+
+            if len(symbols) == 1:
+                # Single company → candlestick chart with SMA 50 & 200
+                chart_result = execute_python(
+                    code=(
+                        "import mplfinance as mpf\n"
+                        "df = data.copy()\n"
+                        "df['Date'] = pd.to_datetime(df['Date'])\n"
+                        "df.set_index('Date', inplace=True)\n"
+                        "df = df[['Open', 'High', 'Low', 'Close', 'Volume']]\n"
+                        "df.columns = [c.title() for c in df.columns]\n"
+                        "mpf.plot(df, type='candle', mav=(50, 200), "
+                        "title='{} Candlestick Chart', "
+                        "savefig=dict(fname='{}', dpi=300, bbox_inches='tight'), "
+                        "warn_too_much_data=0, figratio=(16, 9))\n"
+                    ).format(primary_symbol, str(out)),
+                    symbol=primary_symbol,
+                    out_path=str(out),
+                )
+                chart_meta = json.loads(chart_result)
+                if chart_meta.get("ok") and chart_meta.get("chart"):
+                    chart_path = chart_meta["chart"]
+                    logger.info(
+                        "Auto-generated candlestick chart for %s: %s",
+                        primary_symbol, chart_path,
+                    )
+            else:
+                # Multiple companies → simple line chart comparing Close prices
+                # Load all datasets and plot Close prices together
+                import matplotlib
+
+                matplotlib.use("Agg")
+                import matplotlib.pyplot as plt
+
+                plt.figure(figsize=(12, 6))
+                for sym in symbols:
+                    meta = json.loads(
+                        fetch_dataset(symbol=sym, interval="1d", use_cache=True)
+                    )
+                    if not meta.get("ok"):
+                        continue
+                    df = load_data(meta["file"])
+                    df["Date"] = pd.to_datetime(df["Date"])
+                    df = df.sort_values("Date")
+                    close_col = (
+                        "AdjClose" if "AdjClose" in df.columns else "Close"
+                    )
+                    plt.plot(df["Date"], df[close_col], label=sym, linewidth=2)
+                plt.title(
+                    "Close Price Comparison: " + " vs ".join(symbols),
+                    fontsize=14,
+                )
+                plt.xlabel("Date")
+                plt.ylabel("Price (₹)")
+                plt.legend()
+                plt.grid(True, alpha=0.3)
+                plt.tight_layout()
+                plt.savefig(str(out), dpi=300, bbox_inches="tight")
+                plt.close()
+                chart_path = str(out.resolve())
                 logger.info(
-                    "Auto-generated chart for %s: %s", primary_symbol, chart_path
+                    "Auto-generated comparison chart for %s: %s",
+                    ", ".join(symbols), chart_path,
                 )
         except Exception as exc:
-            logger.warning("Auto-chart generation failed for %s: %s", primary_symbol, exc)
+            logger.warning("Auto-chart generation failed: %s", exc)
 
     return {
         "text": result.get("text") or "",
