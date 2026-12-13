@@ -49,6 +49,7 @@ src/stock_agent/env/dev.env
 !src/stock_agent/env/.env.example
 
 # --- Generated / runtime data (do not commit) ---
+store/archive/
 store/cache/
 store/artifacts/
 store/charts/
