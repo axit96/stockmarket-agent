@@ -477,6 +477,14 @@
     });
 
     newQueryBtn.addEventListener("click", () => {
+      clearOutput();
+      question.value = "";
+      question.focus();
+    });
+
+    function clearOutput() {
+      errorBox.hidden = true;
+      errorBox.textContent = "";
       resultBox.hidden = true;
       document.getElementById("stockNameSection").hidden = true;
       document.getElementById("infoGrid").hidden = true;
@@ -486,11 +494,7 @@
       document.getElementById("chartCard").hidden = true;
       document.getElementById("chartAnalysisSection").hidden = true;
       chartImg.removeAttribute("src");
-      errorBox.hidden = true;
-      errorBox.textContent = "";
-      question.value = "";
-      question.focus();
-    });
+    }
 
     function setLoading(loading) {
       if (ticker) { clearInterval(ticker); ticker = null; }
@@ -734,20 +738,11 @@
         return;
       }
 
-      // Hide all result sections
-      resultBox.hidden = true;
-      document.getElementById("stockNameSection").hidden = true;
-      document.getElementById("infoGrid").hidden = true;
-      document.getElementById("priceCard").hidden = true;
-      document.getElementById("maSection").hidden = true;
-      document.getElementById("returnsSection").hidden = true;
-      document.getElementById("chartCard").hidden = true;
-      document.getElementById("chartAnalysisSection").hidden = true;
-      chartImg.removeAttribute("src");
+      // Hide all result sections and reset state
+      clearOutput();
       errorBox.hidden = true;
       errorBox.textContent = "";
 
-      clearOutput();
       setLoading(true);
       try {
         const response = await fetch("/api/analyze", {
